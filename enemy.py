@@ -232,7 +232,7 @@ class Enemy:
                          '' if self.face > 0 else 'h', sx=s, sy=s, alpha=a)
         if self.armor and self.hit_t > 0:        # 베이거나 튕겨 낼 때 하얗게 번쩍
             img_draw('glow_w', self.x, cy, h * 1.3, h * 1.3, 0.5)
-        if self.armor:                           # 머리 위 게이지 (빛이 닿는 곳에서만 보임)
+        if self.max_hp > 1:                      # 머리 위 게이지 (빛이 닿는 곳에서만 보임)
             self.draw_gauge(h)
 
     def draw_dying(self, k):
@@ -245,19 +245,19 @@ class Enemy:
         img_draw('glow_w', self.x, self.feet() + h * s * k * 0.5, h * s * 1.4, h * s * 1.4, 0.6 * k)
 
     def draw_gauge(self, h):
-        """큰 그림자 머리 위 게이지: 칸 수 = 남은 벨 횟수.
-        평소엔 보라(벨 수 없음), 빛을 맞으면 금색(벨 수 있음)이 되고 위의 가는 줄이 남은 시간"""
+        """머리 위 게이지: 칸 수 = 남은 벨 횟수. 금색 칸은 지금 벨 수 있음, 보라 칸은 아직 못 벰
+        (큰 그림자는 빛을 맞아야 금색이 되고 위의 가는 줄이 남은 시간, 빛 도둑은 늘 금색)"""
         n, w, gap = self.max_hp, 10, 2               # 칸 수, 한 칸 너비, 칸 사이
         total = n * w + (n - 1) * gap
         x0 = self.x - total / 2
         y = self.feet() + h + 8
-        gold = self.expose_t > 0
+        gold = self.expose_t > 0 or not self.armor
         for i in range(n):
             x1 = x0 + i * (w + gap)
             box('panel', x1 - 1, y - 3, x1 + w + 1, y + 3)
             if i < self.hp:
                 box('px_gold' if gold else 'px_lav', x1, y - 2, x1 + w, y + 2)
-        if gold:
+        if self.armor and self.expose_t > 0:
             k = self.expose_t / game_settings.EXPOSE_TIME
             box('px_gold', x0, y + 5, x0 + total * k, y + 6, 0.8)
 
@@ -282,5 +282,5 @@ class Enemy:
             Enemy.image.draw(int(self.frame), self.row, self.x, self.feet(), base,
                              flip, sx=s, sy=s, eyes=True)
         if self.mark_t > 0:                                         # 게이지가 있으면 그 위에
-            say(self.mark, self.x, self.feet() + h + (26 if self.armor else 14), 22,
+            say(self.mark, self.x, self.feet() + h + (26 if self.max_hp > 1 else 14), 22,
                 'r' if self.mark == '!' else 'g', 'center', 'pixel')
