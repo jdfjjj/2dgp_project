@@ -150,7 +150,7 @@ def hurt_player(sx, sy, dmg=1):
     d = max(1.0, math.hypot(dx, dy))
     p.kx, p.ky = dx / d * game_settings.PLAYER_KNOCK, dy / d * game_settings.PLAYER_KNOCK
     effects.burst(p.x, p.y + 20, 'px_red', 10, 120)
-    effects.text(p.x, p.y + 70, '-%d' % dmg, 'r')
+    effects.text(p.x, p.y + 70, '-%d' % dmg, 'r', icon='i_heart')
     if p.hearts <= 0:
         p.hurt_t, p.view = 99.0, 'side'            # 쓰러진 모습 유지
         dead_t = game_settings.DEATH_DELAY
@@ -167,7 +167,7 @@ def steal_light(e):
     e.steal(amount)
     p.invuln = 0.6                                 # 연달아 뺏기지 않게 잠깐 무적
     effects.burst(p.x, p.y + 20, 'px_gold', 10, 120)
-    effects.text(p.x, p.y + 70, '-%d' % math.ceil(amount), 'y')
+    effects.text(p.x, p.y + 70, '-%d' % math.ceil(amount), 'y', icon='i_light')
 
 
 def check_contacts():
