@@ -77,6 +77,7 @@ def shrink(e):
     if e in enemies:
         enemies.remove(e)
         game_world.remove_object(e)
+        effects.dying(e)                           # 큰 몸이 찌그러지며 사라짐
         effects.burst(e.x, e.y + 16, 'px_lav', 20, 200)
         effects.burst(e.x, e.y + 16, 'px_gold', 10, 140)
         small = e.__class__('blob', e.x, e.y)       # 같은 Enemy 클래스로 기본 그림자를 만듦
@@ -90,6 +91,7 @@ def kill(e):
     if e in enemies:
         enemies.remove(e)
         game_world.remove_object(e)
+        effects.dying(e)                           # 납작해지며 사라지는 모습
         effects.burst(e.x, e.y + 8, 'px_lav', 14, 160)
         effects.burst(e.x, e.y + 8, 'px_white', 6, 120)
         if e.carry > 0:
