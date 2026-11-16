@@ -130,12 +130,13 @@ def drop_light(x, y, value):
 
 
 def pick_light(pk):
-    """빛 조각 줍기: 빛이 차고, 조각이 금빛으로 흩어짐"""
+    """빛 조각 줍기: 빛이 차고, 조각이 금빛으로 흩어지고, 머리 위에 빛 그림 + 숫자"""
     if pk in pickups:
         pickups.remove(pk)
         game_world.remove_object(pk)
         add_light(pk.value)
         effects.burst(pk.x, pk.y, 'px_gold', 10, 100)
+        effects.text(player.x, player.y + 70, '+%d' % math.ceil(pk.value), 'y', icon='i_light')
 
 
 def hurt_player(sx, sy, dmg=1):
