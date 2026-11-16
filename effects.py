@@ -3,7 +3,9 @@ import random
 
 import game_framework
 import game_world
-from draw_util import img_draw, IMG, say
+from draw_util import img_draw, IMG, say, get_font, text_width
+
+SIGN_GAP = 3                     # 떠오르는 숫자에서 부호(+, -)와 숫자 사이 간격 (px)
 
 
 class Particle:
@@ -74,11 +76,16 @@ class FloatText:
             game_world.remove_object(self)
 
     def draw(self):
-        if self.icon:
-            img_draw(self.icon, self.x - 10, self.y, 18, 18 if self.icon == 'i_light' else 16)
-            say(self.s, self.x + 2, self.y, self.size, self.color, 'left', 'pixel')
-        else:
+        if not self.icon:
             say(self.s, self.x, self.y, self.size, self.color, 'center', 'pixel')
+            return
+        img_draw(self.icon, self.x - 10, self.y, 18, 18 if self.icon == 'i_light' else 16)
+        x, s = self.x + 2, self.s
+        if s and s[0] in '+-':                   # 부호와 숫자 사이를 조금 띄움
+            say(s[0], x, self.y, self.size, self.color, 'left', 'pixel')
+            x += text_width(get_font(self.size, 'pixel'), s[0], self.size) + SIGN_GAP
+            s = s[1:]
+        say(s, x, self.y, self.size, self.color, 'left', 'pixel')
 
 
 class Dying:
