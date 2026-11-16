@@ -41,7 +41,8 @@ class Orb:
         self.y += dy
         self.dist += math.hypot(dx, dy)
         for e in server.enemies:
-            if math.hypot(e.x - self.x, e.y - self.y) < e.r + self.r + 4:
+            bx, by, br = e.body()
+            if math.hypot(bx - self.x, by - self.y) < br + self.r:
                 server.orb_hit(e)
                 self.land()
                 return

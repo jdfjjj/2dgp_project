@@ -60,6 +60,11 @@ class Enemy:
             return 1.0
         return 1.0 - game_settings.BRUTE_SHRINK * (self.max_hp - self.hp)
 
+    def body(self):
+        """맞는 범위: 그림 몸통 가운데와 반지름 (큰 그림자처럼 키가 큰 적도 몸에 맞으면 맞은 걸로)"""
+        h = ENEMY_PX[self.row] * 2 * self.scale()
+        return self.x, self.feet() + h * 0.45, max(self.r, h * 0.4)
+
     # ── 어슬렁거리기 ──
     def pick_wander(self):
         """어슬렁거릴 방향 고르기: 잠깐 멈추거나, 대부분은 주인공 쪽으로(조금 흔들리게), 나머지는 아무 쪽으로"""
