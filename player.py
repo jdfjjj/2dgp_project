@@ -1,7 +1,7 @@
 import math
 
 from transitions import Machine
-from pico2d import SDL_KEYDOWN, SDL_KEYUP, SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN
+from pico2d import SDL_KEYDOWN, SDL_KEYUP, SDL_MOUSEBUTTONDOWN
 
 import game_settings
 import game_framework
@@ -122,8 +122,6 @@ class Player:
         self.face = 1            # 옆모습일 때 1: 오른쪽, -1: 왼쪽
         self.view = 'side'       # side: 옆모습, back: 뒷모습(위를 봄), front: 앞모습(아래를 봄)
         self.fx, self.fy = 1.0, 0.0   # 바라보는 방향 = 공격 방향
-        self.mouse = (x + 100, y)     # 마우스 위치 (게임 화면 좌표)
-        self.mouse_aim = False        # 멈춘 뒤 마우스를 움직였을 때만 마우스 쪽을 봄
         self.frame = 0.0
         self.clock = 0.0
         self.atk_cd = 0.0        # 다음 공격까지 남은 시간
@@ -171,13 +169,8 @@ class Player:
             self.held.add(e.key)
         elif e.type == SDL_KEYUP:
             self.held.discard(e.key)
-        elif e.type == SDL_MOUSEMOTION:
-            self.mouse = (e.x, game_settings.H - 1 - e.y)
-            self.mouse_aim = True
         elif e.type == SDL_MOUSEBUTTONDOWN and e.button == game_settings.MOUSE_LEFT:
-            self.mouse = (e.x, game_settings.H - 1 - e.y)
-            self.mouse_aim = True
-            self.update_aim()                      # 서 있으면 클릭한 쪽, 걷는 중이면 걷는 방향으로 공격
+            self.update_aim()                      # 누른 순간 바라보는 방향으로 공격
             self.attack()
         elif e.type == SDL_KEYDOWN and e.key in game_settings.KEY_THROW:
             self.update_aim()                      # 누른 순간 바라보는 방향으로 던짐
@@ -190,24 +183,15 @@ class Player:
         return mx, my
 
     def update_aim(self):
-        """걷는 중엔 걷는 방향, 멈춘 뒤 마우스를 움직이면 마우스 쪽을 바라봄"""
+        """걷는 방향을 바라봄 (멈추면 마지막으로 걷던 방향 그대로)"""
         mx, my = self.input_dir()
-        if mx or my:
-            ln = math.hypot(mx, my)
-            ax, ay = mx / ln, my / ln
-            self.mouse_aim = False                 # 걷는 동안은 마우스 방향을 쓰지 않음
-        elif self.mouse_aim:
-            dx, dy = self.mouse[0] - self.x, self.mouse[1] - (self.y + 20)
-            d = math.hypot(dx, dy)
-            if d < 8:                              # 커서가 캐릭터 위에 있으면 그대로
-                return
-            ax, ay = dx / d, dy / d
-        else:
-            return                                 # 멈춘 뒤 마우스를 안 움직였으면 걷던 방향 그대로
-        self.fx, self.fy = ax, ay
-        if abs(ax) > 0.15:
-            self.face = 1 if ax > 0 else -1
-        self.view = 'back' if ay > 0.75 else ('front' if ay < -0.75 else 'side')
+        if not (mx or my):
+            return
+        ln = math.hypot(mx, my)
+        self.fx, self.fy = mx / ln, my / ln
+        if mx:
+            self.face = 1 if mx > 0 else -1
+        self.view = 'back' if self.fy > 0.75 else ('front' if self.fy < -0.75 else 'side')
 
     def walk(self):
         mx, my = self.input_dir()
