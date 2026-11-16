@@ -76,6 +76,24 @@ class FloatText:
         say(self.s, self.x, self.y, self.size, self.color, 'center', 'pixel')
 
 
+class Dying:
+    """적이 죽는 모습: 잠깐 동안 납작해지며 사라짐 (적 객체의 draw_dying 으로 그림)"""
+    TIME = 0.35
+
+    def __init__(self, e):
+        self.e = e
+        self.y = e.y                             # 캐릭터 레이어에서 앞뒤 정렬용
+        self.t = Dying.TIME
+
+    def update(self):
+        self.t -= game_framework.frame_time
+        if self.t <= 0:
+            game_world.remove_object(self)
+
+    def draw(self):
+        self.e.draw_dying(max(0.05, self.t / Dying.TIME))
+
+
 def burst(x, y, img, n, speed=110):
     """조각 n개를 한꺼번에 흩뿌림"""
     game_world.add_objects([Particle(x, y, img, speed) for _ in range(n)], game_world.LAYER_FX)
@@ -87,3 +105,8 @@ def slash(x, y, ang, reach, arc):
 
 def text(x, y, s, color='w', size=22):
     game_world.add_object(FloatText(x, y, s, color, size), game_world.LAYER_FX)
+
+
+def dying(e):
+    """죽은 적 자리에 죽는 모습을 남김 (어둠 아래 캐릭터 레이어: 빛이 닿아야 보임)"""
+    game_world.add_object(Dying(e), game_world.LAYER_CHAR)

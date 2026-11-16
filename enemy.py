@@ -235,6 +235,15 @@ class Enemy:
         if self.armor:                           # 머리 위 게이지 (빛이 닿는 곳에서만 보임)
             self.draw_gauge(h)
 
+    def draw_dying(self, k):
+        """죽는 모습 (k: 1 → 0): 하얗게 번쩍하고, 옆으로 퍼지며 납작해지고, 흐려짐"""
+        s = self.scale()
+        h = ENEMY_PX[self.row] * 2
+        img_draw('shadow', self.x, self.feet() + 2, h * s * 0.9, h * s * 0.25, 0.8 * k)
+        Enemy.image.draw(int(self.frame), self.row, self.x, self.feet(), h,
+                         '' if self.face > 0 else 'h', sx=s * (1.0 + 0.5 * (1 - k)), sy=s * k, alpha=k)
+        img_draw('glow_w', self.x, self.feet() + h * s * k * 0.5, h * s * 1.4, h * s * 1.4, 0.6 * k)
+
     def draw_gauge(self, h):
         """큰 그림자 머리 위 게이지: 칸 수 = 남은 벨 횟수.
         평소엔 보라(벨 수 없음), 빛을 맞으면 금색(벨 수 있음)이 되고 위의 가는 줄이 남은 시간"""
