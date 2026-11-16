@@ -57,12 +57,13 @@ class Slash:
 
 
 class FloatText:
-    """위로 떠오르다가 사라지는 글자 (빛 부족 같은 짧은 알림)"""
+    """위로 떠오르다가 사라지는 글자. icon을 주면 글자 왼쪽에 작은 그림을 붙임 (예: 하트 -1, 빛 -3)"""
     TIME = 0.8
 
-    def __init__(self, x, y, s, color, size):
+    def __init__(self, x, y, s, color, size, icon=None):
         self.x, self.y = x, y
         self.s, self.color, self.size = s, color, size
+        self.icon = icon
         self.t = FloatText.TIME
 
     def update(self):
@@ -73,7 +74,11 @@ class FloatText:
             game_world.remove_object(self)
 
     def draw(self):
-        say(self.s, self.x, self.y, self.size, self.color, 'center', 'pixel')
+        if self.icon:
+            img_draw(self.icon, self.x - 10, self.y, 18, 18 if self.icon == 'i_light' else 16)
+            say(self.s, self.x + 2, self.y, self.size, self.color, 'left', 'pixel')
+        else:
+            say(self.s, self.x, self.y, self.size, self.color, 'center', 'pixel')
 
 
 class Dying:
@@ -103,8 +108,8 @@ def slash(x, y, ang, reach, arc):
     game_world.add_object(Slash(x, y, ang, reach, arc), game_world.LAYER_FX)
 
 
-def text(x, y, s, color='w', size=22):
-    game_world.add_object(FloatText(x, y, s, color, size), game_world.LAYER_FX)
+def text(x, y, s, color='w', size=22, icon=None):
+    game_world.add_object(FloatText(x, y, s, color, size, icon), game_world.LAYER_FX)
 
 
 def dying(e):
