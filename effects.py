@@ -148,8 +148,11 @@ def burst(x, y, img, n, speed=110):
 
 
 def slash(x, y, ang, reach, arc):
+    """공격 이펙트: AI 그림이 있으면 베기 궤적만, 없으면 예전 금빛 부채꼴 번쩍임"""
+    if art.ok:
+        flash(x + math.cos(ang) * reach * 0.45, y + math.sin(ang) * reach * 0.45, 0, reach * 1.9, ang + FX_ROT)
+        return
     game_world.add_object(Slash(x, y, ang, reach, arc), game_world.LAYER_FX)
-    flash(x + math.cos(ang) * reach * 0.45, y + math.sin(ang) * reach * 0.45, 0, reach * 1.9, ang + FX_ROT)
 
 def text(x, y, s, color='w', size=22, icon=None):
     game_world.add_object(FloatText(x, y, s, color, size, icon), game_world.LAYER_FX)

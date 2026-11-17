@@ -9,8 +9,10 @@ import level
 import effects
 import server
 import sheet
+import art
 from draw_util import img_draw, IMG
 
+Flash_TIME = 0.3                 # 베기 궤적 이펙트 시간 (effects.Flash.TIME 과 같게): 이 동안 부채꼴을 숨김
 PIXEL = 33                       # 도트 그림의 주인공 키 (px)
 PLAYER_HEIGHT = PIXEL * 2        # 화면에 보일 키 = 도트 2배
 SPEED = game_settings.kmph_to_pps(game_settings.PLAYER_SPEED_KMPH)   # 16강: 10.7 km/h → 약 190 px/s
@@ -245,16 +247,19 @@ class Player:
         Player.image.draw(col, row, self.x, self.feet(), PLAYER_HEIGHT, flip)
 
     def draw_aim(self):
-        """공격 범위 부채꼴 (어둠 위에 그림): 공격할 수 있으면 밝게, 대기 중이면 흐렸다가 차오름"""
+        """공격 범위 부채꼴 (어둠 위에 그림): 평소엔 은은하게, 대기 중이면 흐렸다가 차오름.
+        AI 베기 궤적이 나오는 동안은 숨겨서 이펙트와 겹치지 않게"""
         st = server.ST
+        if art.ok and st['slash_cd'] - self.atk_cd < Flash_TIME:
+            return
         name = 'fan%d' % int(round(st['arc']))
         if name not in IMG:
             name = 'fan110'
         ang = math.atan2(self.fy, self.fx)
         size = st['reach'] * 2
         if self.atk_cd <= 0:
-            img_draw(name, self.x, self.y, size, size, 0.45 + 0.1 * math.sin(self.clock * 6), ang)
+            img_draw(name, self.x, self.y, size, size, 0.22 + 0.05 * math.sin(self.clock * 6), ang)
         else:
             k = 1 - self.atk_cd / max(st['slash_cd'], 0.01)
-            img_draw(name, self.x, self.y, size, size, 0.15, ang)
-            img_draw(name, self.x, self.y, size * k, size * k, 0.3, ang)
+            img_draw(name, self.x, self.y, size, size, 0.08, ang)
+            img_draw(name, self.x, self.y, size * k, size * k, 0.18, ang)
