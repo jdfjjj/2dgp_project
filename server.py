@@ -157,6 +157,21 @@ def hurt_player(sx, sy, dmg=1):
         dead_t = game_settings.DEATH_DELAY
 
 
+def player_fall():
+    """구덩이에 빠짐: 하트 1개를 잃고 시작 위치로 돌아감 (무적이어도 빠짐)"""
+    global dead_t
+    p = player
+    effects.burst(p.x, p.y, 'px_lav', 12, 100)
+    p.hearts -= 1
+    p.x, p.y = level.start
+    p.kx = p.ky = 0.0
+    p.invuln, p.hurt_t = game_settings.INVULN_TIME, game_settings.HURT_TIME
+    effects.text(p.x, p.y + 70, '-1', 'r', icon='i_heart')
+    if p.hearts <= 0:
+        p.hurt_t, p.view = 99.0, 'side'            # 쓰러진 모습 유지
+        dead_t = game_settings.DEATH_DELAY
+
+
 def steal_light(e):
     """빛 도둑: 하트 대신 빛을 훔쳐서 달아남"""
     global light_t
@@ -193,3 +208,19 @@ def slam(e):
     p = player
     if math.hypot(p.x - e.x, p.y - e.y) < game_settings.SLAM_RADIUS:
         hurt_player(e.x, e.y, game_settings.SLAM_DMG)
+
+
+def check_traps():
+    """함정 검사: 구덩이에 빠지면 처음 자리로, 올라온 바닥 가시나 가시벽에 닿으면 피격"""
+    p = player
+    if p.hearts <= 0:
+        return
+    if level.ch_at(p.x, p.y) == 'O':
+        player_fall()
+        return
+    if level.spike_at(p.x, p.y):
+        hurt_player(*level.tile_center(*level.cell_of(p.x, p.y)))
+        return
+    spot = level.touching(p.x, p.y, p.r + 2, 'S')
+    if spot:
+        hurt_player(*spot)

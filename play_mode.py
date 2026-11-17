@@ -66,6 +66,7 @@ def update():
     game_world.update()
     server.update_light(dt)
     server.check_contacts()
+    server.check_traps()
     if server.player.hearts > 0:
         server.play_time += dt
     if server.dead_t > 0:                      # 쓰러지고 잠깐 뒤 게임 오버
