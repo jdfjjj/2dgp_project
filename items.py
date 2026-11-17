@@ -87,3 +87,24 @@ class Pickup:
         bob = math.sin(self.clock * 3) * 2
         img_draw('glow_y', self.x, self.y + bob, 36, 36, 0.5)
         img_draw('i_light', self.x, self.y + bob, 18, 18)
+
+
+class Key:
+    """열쇠: 처치 수를 채우면 마지막으로 쓰러진 적 자리에 떨어짐. 주인공이 닿으면 주움
+    (어둠 아래 아이템 레이어. 금빛으로 반짝여서 빛이 닿으면 눈에 띔)"""
+
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+        self.r = 10
+        self.clock = 0.0
+
+    def update(self):
+        self.clock += game_framework.frame_time
+        p = server.player
+        if math.hypot(p.x - self.x, p.y - self.y) < p.r + self.r:
+            server.pick_key()
+
+    def draw(self):
+        bob = math.sin(self.clock * 3) * 2
+        img_draw('glow_y', self.x, self.y + bob, 44, 44, 0.45 + 0.2 * math.sin(self.clock * 5))
+        img_draw('i_key', self.x, self.y + bob, 22, 10)

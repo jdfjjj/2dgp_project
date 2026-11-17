@@ -104,7 +104,9 @@ def shrink(e):
 
 
 def kill(e):
-    """적 처치: 조각으로 흩어지고, 빛 도둑이 들고 있던 빛은 바닥에 떨어지고, 빛이 1 참"""
+    """적 처치: 납작해지며 사라지고, 빛 도둑이 들고 있던 빛은 떨어뜨리고, 빛이 1 참.
+    처치 수가 열쇠 조건을 채우면 그 자리에 열쇠가 떨어짐"""
+    global kills
     if e in enemies:
         enemies.remove(e)
         game_world.remove_object(e)
@@ -114,6 +116,9 @@ def kill(e):
         if e.carry > 0:
             drop_light(e.x, e.y, e.carry)
         add_light(game_settings.KILL_LIGHT)
+        kills += 1
+        if key is None and not has_key and kills >= need:
+            drop_key(e.x, e.y)
 
 
 def player_throw():
@@ -140,10 +145,29 @@ def orb_hit(e):
 
 
 def drop_light(x, y, value):
-    """바닥에 빛 조각을 떨어뜨림 (빛 도둑이 훔쳐 간 빛 등). 어둠 아래 레이어라 빛이 닿아야 보임"""
+    """바닥에 빛 조각을 떨어뜨림 (빛 도둑이 훔쳐 간 빛 등). 구덩이·가시 위가 아닌 가까운 빈 바닥에"""
+    x, y = level.near_floor(x, y)
     pk = items.Pickup(x, y, value)
     pickups.append(pk)
     game_world.add_object(pk, game_world.LAYER_ITEM)
+
+
+def drop_key(x, y):
+    """열쇠를 가까운 빈 바닥에 떨어뜨림"""
+    global key
+    x, y = level.near_floor(x, y)
+    key = items.Key(x, y)
+    game_world.add_object(key, game_world.LAYER_ITEM)
+    effects.burst(x, y, 'px_gold', 16, 140)
+
+
+def pick_key():
+    """열쇠 줍기: 들고 출구로 가면 다음 층"""
+    global key, has_key
+    if key:
+        game_world.remove_object(key)
+        effects.burst(key.x, key.y, 'px_gold', 16, 140)
+        key, has_key = None, True
 
 
 def pick_light(pk):
