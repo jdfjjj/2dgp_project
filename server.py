@@ -211,7 +211,18 @@ def slam(e):
 
 
 def check_traps():
-    """함정 검사: 구덩이에 빠지면 처음 자리로, 올라온 바닥 가시나 가시벽에 닿으면 피격"""
+    """함정 검사: 구덩이에 빠지면 처음 자리로, 올라온 바닥 가시나 가시벽에 닿으면 피격.
+    적은 구덩이에 빠지면 죽고, 바닥 가시에 다침 (큰 그림자는 가시가 안 통함)"""
+    for e in enemies[:]:
+        if level.ch_at(e.x, e.y) == 'O':
+            kill(e)
+        elif e.trap_cd <= 0 and not e.armor and level.spike_at(e.x, e.y):
+            e.trap_cd = game_settings.TRAP_CD
+            e.hp -= 1
+            e.hit_t = 0.25                                 # 깜빡임
+            effects.burst(e.x, e.y + 8, 'px_lav', 8)
+            if e.hp <= 0:
+                kill(e)
     p = player
     if p.hearts <= 0:
         return
