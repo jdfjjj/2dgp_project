@@ -37,6 +37,7 @@ ARCH_W, ARCH_H, ARCH_D = 1.7, 2.3, 0.5          # 출구 아치 크기 (타일):
 PILLAR = 0.32                                   # 출구 기둥 굵기 (타일)
 STEPS, STEP_D, STEP_H = 4, 0.22, 0.14           # 출구 계단 수, 한 칸의 깊이·높이 (타일)
 IRON = (58, 58, 74)                             # 잠긴 출구 쇠창살 색
+TRIM_LOCK, TRIM_OPEN, TRIM_W = (190, 150, 255), (255, 215, 120), 0.07   # 출구 테두리 색 (잠김, 열림), 두께 (타일)
 WOOD, BAND, LID = (122, 86, 64), (72, 68, 84), (138, 100, 74)   # 나무통 색: 몸통, 쇠테, 뚜껑
 BARREL_LID = 0.25                               # AI 나무통 그림에서 위쪽 뚜껑 부분 비율 (몸통에는 그 아래만 감쌈)
 WALL_TOP, WALL_FRONT, WALL_SIDE = 0.6, 0.42, 0.32   # 벽 밝기: 윗면, 앞면, 옆면 (바닥은 1.0이라 벽이 더 어두움)
@@ -44,6 +45,7 @@ RIM, RIM_W = (150, 138, 182), 0.0               # 벽 윗면 앞쪽 가장자리
 AI_TILES = True                                 # True면 바닥·벽도 AI 그림, False면 예전 바닥·벽 (소품·구덩이·이펙트는 AI 그림)
 TINTS = [(1.0, 1.0, 1.0), (0.75, 1.0, 0.82), (1.0, 0.74, 0.68),
          (0.74, 0.86, 1.0), (0.82, 0.66, 0.96)]  # 층 테마마다 AI 그림을 물들이는 색 (보라, 이끼, 불씨, 얼음, 심연)
+AMBIENT = (0.92, 0.8, 1.0)                      # 게임 전체에 깔리는 은은한 보랏빛 조명 (AI 바닥·벽·구덩이·출구 돌에 곱함)
 DECOR_SKULL, DECOR_CANDLE = 23, 13              # 해골 더미, 촛대가 놓이는 드문 정도 (클수록 드묾)
 CANDLE_LIGHT = 72                               # 촛불이 밝히는 반경 (px)
 SKULL_S = 1.3                                   # 해골 더미 크기 (타일)
@@ -150,7 +152,8 @@ class Batch:
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
         if max(xs) < 0 or min(xs) > W or max(ys) < 0 or min(ys) > H:
             return                                      # 화면 밖은 그리지 않음
-        t = TINTS[level.theme % len(TINTS)] if art.ok and AI_TILES else (1.0, 1.0, 1.0)
+        t = (tuple(a * b for a, b in zip(TINTS[level.theme % len(TINTS)], AMBIENT))
+             if art.ok and AI_TILES else (1.0, 1.0, 1.0))           # 층 테마 색 × 보랏빛 조명
         n = len(self.v)
         for (sx, sy), (u, v), s in zip(pts, uv, shades):
             col = s if isinstance(s, tuple) else (255 * s * t[0], 255 * s * t[1], 255 * s * t[2])
@@ -198,9 +201,12 @@ class Group:
 
 
 def box3(b, x1, x2, z1, z2, h1, h2, tint=(1.0, 1.0, 1.0)):
-    """네모 블록 하나에서 보이는 면만 담음: 옆면(카메라 쪽), 앞면, 윗면. tint: 색을 물들이는 비율 (r, g, b)"""
+    """네모 블록 하나에서 보이는 면만 담음: 옆면(카메라 쪽), 앞면, 윗면.
+    tint: 색을 물들이는 비율 (r, g, b). AI 그림이면 보랏빛 조명도 같이 곱함"""
+    amb = AMBIENT if art.ok and AI_TILES else (1.0, 1.0, 1.0)
+
     def col(s):
-        return [tuple(255 * s * t for t in tint)] * 4
+        return [tuple(255 * s * t * a for t, a in zip(tint, amb))] * 4
     if cx < x1:
         b.quad([(x1, z1, h2), (x1, z2, h2), (x1, z2, h1), (x1, z1, h1)], UV, col(0.55))
     if cx > x2:
@@ -342,6 +348,7 @@ def draw_floor():
 
 def draw_exit(c, r):
     """출구: 아치 앞(카메라 쪽)에서 아치까지 올라가는 계단과, 계단 꼭대기에서 이어지는 아치 안쪽 통로.
+    아치 가장자리에 빛나는 테두리 (잠기면 보라, 열리면 금색).
     열쇠가 없으면 아치가 쇠창살로 잠겨 있고, 열쇠를 들면 창살이 사라지고 계단이 금빛으로 물들며 통로에서 빛이 남"""
     x1, x2 = c + 0.5 - ARCH_W / 2, c + 0.5 + ARCH_W / 2
     z1, z2 = r + 0.5 - ARCH_D / 2, r + 0.5 + ARCH_D / 2
@@ -350,7 +357,8 @@ def draw_exit(c, r):
     land = STEPS * STEP_H                                       # 계단 꼭대기 = 아치 안 바닥 높이
     opened = server.has_key
     tint = (1.25, 1.05, 0.7) if opened else (0.8, 0.8, 0.9)     # 열리면 계단이 금빛으로 물듦
-    glow = (255, 210, 120) if opened else (20, 16, 30)
+    glow = (255, 210, 120) if opened else (40, 26, 70)
+    trim = TRIM_OPEN if opened else TRIM_LOCK
     stone_tex = 'a_wfront0' if art.ok and AI_TILES else 't_wall%d' % level.theme
     step_tex = 'a_wtop1' if art.ok and AI_TILES else stone_tex
     back = Batch()                                              # 아치 안쪽 통로: 열리면 빛, 잠기면 어둠
@@ -362,6 +370,14 @@ def draw_exit(c, r):
     box3(stone, ix2, x2, z1, z2, 0, ARCH_H)                     # 오른쪽 기둥
     box3(stone, x1, x2, z1, z2, top, ARCH_H)                    # 위를 잇는 돌
     stone.draw(stone_tex)
+    w = TRIM_W
+    frame = Batch()                                             # 아치 앞면 테두리: 안쪽 가장자리 세 줄 + 맨 위 한 줄
+    frame.quad([(ix1 - w, z2, top), (ix1, z2, top), (ix1, z2, land), (ix1 - w, z2, land)], UV, [trim] * 4)
+    frame.quad([(ix2, z2, top), (ix2 + w, z2, top), (ix2 + w, z2, land), (ix2, z2, land)], UV, [trim] * 4)
+    frame.quad([(ix1 - w, z2, top + w), (ix2 + w, z2, top + w), (ix2 + w, z2, top), (ix1 - w, z2, top)],
+               UV, [trim] * 4)
+    frame.quad([(x1, z2, ARCH_H), (x2, z2, ARCH_H), (x2, z2, ARCH_H - w), (x1, z2, ARCH_H - w)], UV, [trim] * 4)
+    frame.draw()
     if not opened:
         bars = Batch()                                          # 잠겨 있으면 쇠창살 (세로 5개, 가로 2개)
         for i in range(5):
