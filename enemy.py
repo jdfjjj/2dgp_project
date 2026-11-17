@@ -87,6 +87,18 @@ class Enemy:
             self.pick_wander()
         self.step(self.dir[0] * self.walk_speed * dt, self.dir[1] * self.walk_speed * dt)
 
+    def toward(self, tx, ty):
+        """(tx, ty) 쪽으로 가는 방향 (길이 1). 똑바로 못 가면 길 찾기로 다음 칸을 향함"""
+        if not level.clear_path(self.x, self.y, tx, ty):
+            nxt = level.next_step(self.x, self.y)
+            if nxt:
+                tx, ty = nxt
+        dx, dy = tx - self.x, ty - self.y
+        d = math.hypot(dx, dy)
+        if d < 1:
+            return 0.0, 0.0
+        return dx / d, dy / d
+
     def avoid_pit(self, dx, dy):
         """구덩이로 들어가는 쪽 움직임은 빼서, 구덩이 가장자리를 따라 걷게 함"""
         if level.ch_at(self.x + dx, self.y + dy) != 'O':
@@ -165,8 +177,9 @@ class Enemy:
             self.pick_wander()
             return
         if d > 1:
+            ux, uy = self.toward(tx, ty)         # 벽이 막고 있으면 길 찾기로 돌아감
             s = self.chase_speed * dt
-            self.step(dx / d * s, dy / d * s)
+            self.step(ux * s, uy * s)
 
     def flee(self, dt, p):
         """빛을 든 빛 도둑: 주인공 반대쪽으로 달아남 (느려짐)"""
