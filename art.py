@@ -12,9 +12,9 @@ import resources
 import sheet
 import draw_util
 
-ART_VER = 1                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
+ART_VER = 2                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
 TILE_PX = 64                     # 줄인 타일 그림 한 칸 크기 (px)
-FLOOR_PX = 128                   # 바닥 그림 한 칸 크기 (게임 타일 2 × 2 를 덮음)
+FLOOR_PX = 64                    # 바닥 그림 한 칸 크기 (게임 타일 2 × 2 를 덮음). 작을수록 무늬가 굵고 덜 어지러움
 PROP_PX = 64                     # 소품 그림 높이 (px)
 PARTS = {                        # 이름: (원본 파일, 가로 칸, 세로 칸, 크기, 종류)
     'a_floor0': ('tiles_floor.png', 0, 0, FLOOR_PX, 'tile'),    # tile: 꽉 찬 타일
