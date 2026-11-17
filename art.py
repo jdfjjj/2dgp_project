@@ -12,7 +12,7 @@ import resources
 import sheet
 import draw_util
 
-ART_VER = 2                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
+ART_VER = 3                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
 TILE_PX = 64                     # 줄인 타일 그림 한 칸 크기 (px)
 FLOOR_PX = 64                    # 바닥 그림 한 칸 크기 (게임 타일 2 × 2 를 덮음). 작을수록 무늬가 굵고 덜 어지러움
 PROP_PX = 64                     # 소품 그림 높이 (px)
@@ -28,8 +28,8 @@ PARTS = {                        # 이름: (원본 파일, 가로 칸, 세로 �
     'a_spikewall': ('tiles_trap.png', 1, 1, TILE_PX, 'tile'),   # 가시벽
     'a_pit': ('tiles_trap2.png', 0, 0, TILE_PX, 'tile'),        # 구덩이 밑바닥
     'a_pitrim': ('tiles_trap2.png', 1, 0, TILE_PX, 'tile'),     # 구덩이 안쪽 벽
-    'a_spikes': ('tiles_trap2.png', 0, 1, TILE_PX, 'key'),      # key: 분홍 배경을 지움 (올라온 바닥 가시)
-    'a_holes': ('tiles_trap2.png', 1, 1, TILE_PX, 'key'),       # 가시 구멍
+    'a_spikes': ('tiles_trap2.png', 0, 1, TILE_PX, 'prop'),     # 올라온 바닥 가시 (가시만 잘라 냄)
+    'a_holes': ('tiles_trap2.png', 1, 1, TILE_PX, 'prop'),      # 가시 구멍 (구멍만 잘라서 칸에 꽉 차게)
     'a_barrel': ('props.png', 0, 0, PROP_PX, 'prop'),           # prop: 배경을 지우고 그림만 잘라 냄
     'a_skull': ('props.png', 1, 0, PROP_PX, 'prop'),
     'a_pillar': ('props.png', 0, 1, PROP_PX, 'prop'),
