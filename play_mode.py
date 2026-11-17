@@ -27,9 +27,9 @@ def init():
     server.enemies = []
     server.orbs = []
     server.pickups = []
-    kinds = ['blob', 'blob', 'thief', 'brute']           # 2주차 시험용 배치 (3주차부터 층마다 정함)
-    for i, (x, y) in enumerate(level.spawns):
-        server.enemies.append(Enemy(kinds[i % len(kinds)], x, y))
+    kinds = ['blob', 'blob', 'thief', 'brute']           # 시험용 배치 (층마다 적 구성은 다음에 정함)
+    for kind, (x, y) in zip(kinds, level.random_spots(len(kinds), level.start, 170)):
+        server.enemies.append(Enemy(kind, x, y))
     game_world.add_objects(server.enemies, game_world.LAYER_CHAR)
     for x, y in level.random_spots(game_settings.SHARD_COUNT, level.start, 150):
         server.pickups.append(items.Pickup(x, y))
