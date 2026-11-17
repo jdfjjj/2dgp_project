@@ -65,6 +65,10 @@ THEMES = [
     dict(name='THE ABYSS', floor=(30, 22, 40), line=(16, 10, 24), wall=(58, 40, 80), wdark=(24, 16, 36)),
 ]
 
+# ─────────── 함정 ───────────
+SPIKE_TIME = 1.2                 # 바닥 가시가 올라와 있는(내려가 있는) 시간 (초)
+TRAP_CD = 0.8                    # 적이 바닥 가시에 다시 다치기까지 (초)
+
 
 # ─────────── 적 ───────────
 ENEMY_DEF = {                    # row: enemies.png 줄, walk/chase: 배회/추격 속도(km/h), r: 충돌 반지름
