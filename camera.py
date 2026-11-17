@@ -40,12 +40,12 @@ IRON = (58, 58, 74)                             # 잠긴 출구 쇠창살 색
 WOOD, BAND, LID = (122, 86, 64), (72, 68, 84), (138, 100, 74)   # 나무통 색: 몸통, 쇠테, 뚜껑
 BARREL_LID = 0.25                               # AI 나무통 그림에서 위쪽 뚜껑 부분 비율 (몸통에는 그 아래만 감쌈)
 WALL_TOP, WALL_FRONT, WALL_SIDE = 0.6, 0.42, 0.32   # 벽 밝기: 윗면, 앞면, 옆면 (바닥은 1.0이라 벽이 더 어두움)
-RIM, RIM_W = (150, 138, 182), 0.07              # 벽 윗면 앞쪽 가장자리의 밝은 테두리 색, 두께 (0이면 안 그림)
+RIM, RIM_W = (150, 138, 182), 0.0               # 벽 윗면 앞쪽 가장자리의 밝은 테두리 색, 두께 (0이면 안 그림)
 AI_TILES = True                                 # True면 바닥·벽도 AI 그림, False면 예전 바닥·벽 (소품·구덩이·이펙트는 AI 그림)
 TINTS = [(1.0, 1.0, 1.0), (0.75, 1.0, 0.82), (1.0, 0.74, 0.68),
          (0.74, 0.86, 1.0), (0.82, 0.66, 0.96)]  # 층 테마마다 AI 그림을 물들이는 색 (보라, 이끼, 불씨, 얼음, 심연)
 DECOR_SKULL, DECOR_CANDLE = 23, 13              # 해골 더미, 촛대가 놓이는 드문 정도 (클수록 드묾)
-CANDLE_LIGHT = 46                            # 촛불이 밝히는 반경 (px)
+CANDLE_LIGHT = 72                               # 촛불이 밝히는 반경 (px)
 SKULL_S = 1.3                                   # 해골 더미 크기 (타일)
 CANDLE_W, CANDLE_H = 22, 46                     # 촛대 크기 (px)
 SPIKE_W, SPIKE_H = 44, 36                       # 올라온 바닥 가시 그림 크기 (px)
@@ -261,6 +261,17 @@ def candle_lights(t):
         x, y = level.tile_center(c, r)
         out.append((x, y + 14, CANDLE_LIGHT * (1 + 0.06 * math.sin(t * 7 + c))))
     return out
+
+
+def candle_glows(t):
+    """촛불 자리에 부드러운 따뜻한 빛 번짐을 덧그림 (어둠 위에서 부름: 네모난 어둠 칸이 덜 보이게)"""
+    if not art.ok:
+        return
+    for c, r in decor()[1]:
+        x, y = level.tile_center(c, r)
+        k = 1 + 0.06 * math.sin(t * 7 + c)
+        img_draw('glow_y', x, y + 14, CANDLE_LIGHT * 2.2 * k, CANDLE_LIGHT * 2.2 * k, 0.16)
+        img_draw('glow_y', x, y + 20, 22, 22, 0.55 + 0.15 * math.sin(t * 9 + c))   # 불꽃
 
 
 def floor_name(c, r):
