@@ -1,6 +1,7 @@
 """원근 시점: 맵을 비스듬히 내려다보는 카메라 (게임 규칙과 좌표는 그대로, 그리는 위치만 바뀜)
 - 월드 좌표(px)를 카메라 기준으로 원근 투영해서 화면 좌표로 바꿈: 멀리 있을수록 작고 위쪽에 보임
 - 바닥·벽·구덩이·출구·나무통은 SDL_RenderGeometry 로 삼각형을 모아 그림 (타일 그림을 입히거나 색만 칠함)
+- AI 그림(art.ok)이 있으면 그 그림을 입히고 층 테마 색으로 물들임, 없으면 코드로 그린 타일
 - 캐릭터·아이템·이펙트는 draw_util.CAM 이 켜져 있으면 img_draw, Sheet.draw 가 알아서 투영함
 - 어둠은 화면 기준으로 그림 (빛 위치만 투영해서 넘겨줌)"""
 import math
@@ -13,6 +14,7 @@ import game_settings
 import game_framework
 import level
 import server
+import art
 from game_settings import W, H, TILE, COLS, ROWS, HUD_Y
 from draw_util import IMG, OFF, img_draw
 
@@ -27,16 +29,27 @@ E = 0.01                                        # 타일 그림 가장자리를 
 UV = [(E, E), (1 - E, E), (1 - E, 1 - E), (E, 1 - E)]
 NO_UV = [(0, 0), (0, 0), (0, 0)]                # 그림 없이 색만 칠하는 삼각형
 PAD = 4                                         # 맵 바깥에 둘러 그릴 바위 두께 (칸): 가장자리에서도 빈 화면이 안 보이게
-CUT_WIDE, CUT_DEPTH, CUT_H = 2.5, 3.0, 0.35     # 주인공 앞을 가리는 벽을 낮추는 범위 (가로 칸, 아래쪽 칸), 낮춘 높이
-PIT_D = 1.0                                     # 구덩이 깊이 (타일)
+CUT_H = 0.35                                    # 맵 맨 아래 가장자리 벽 높이 (카메라 쪽이라 낮게)
+PIT_D = 1.3                                     # 구덩이 깊이 (타일)
 SPIKE_L, SPIKE_S = 0.32, 0.09                   # 가시벽 가시의 길이, 밑동 반지름 (타일)
 STEEL_TIP, STEEL_LIT, STEEL_DARK = (235, 238, 250), (175, 180, 200), (95, 98, 120)   # 가시 색
 ARCH_W, ARCH_H, ARCH_D = 1.7, 2.3, 0.5          # 출구 아치 크기 (타일): 너비, 높이, 두께
 PILLAR = 0.32                                   # 출구 기둥 굵기 (타일)
-STEPS = 4                                       # 출구 안 계단 수
+STEPS, STEP_D, STEP_H = 4, 0.22, 0.14           # 출구 계단 수, 한 칸의 깊이·높이 (타일)
 IRON = (58, 58, 74)                             # 잠긴 출구 쇠창살 색
 WOOD, BAND, LID = (122, 86, 64), (72, 68, 84), (138, 100, 74)   # 나무통 색: 몸통, 쇠테, 뚜껑
+BARREL_LID = 0.25                               # AI 나무통 그림에서 위쪽 뚜껑 부분 비율 (몸통에는 그 아래만 감쌈)
+WALL_TOP, WALL_FRONT, WALL_SIDE = 1.0, 0.75, 0.55   # 벽 밝기: 윗면, 앞면, 옆면
+RIM, RIM_W = (150, 138, 182), 0.0               # 벽 윗면 앞쪽 가장자리의 밝은 테두리 색, 두께 (0이면 안 그림)
+AI_TILES = False                                # True면 바닥·벽도 AI 그림, False면 예전 바닥·벽 (소품·구덩이·이펙트는 AI 그림)
+TINTS = [(1.0, 1.0, 1.0), (0.75, 1.0, 0.82), (1.0, 0.74, 0.68),
+         (0.74, 0.86, 1.0), (0.82, 0.66, 0.96)]  # 층 테마마다 AI 그림을 물들이는 색 (보라, 이끼, 불씨, 얼음, 심연)
+DECOR_SKULL, DECOR_CANDLE = 23, 13              # 해골 더미, 촛대가 놓이는 드문 정도 (클수록 드묾)
+CANDLE_LIGHT = 46                            # 촛불이 밝히는 반경 (px)
+SKULL_S = 1.3                                   # 해골 더미 크기 (타일)
+CANDLE_W, CANDLE_H = 22, 46                     # 촛대 크기 (px)
 cx = cz = 0.0                                   # 카메라가 보는 곳 (타일 단위, z는 아래쪽 줄일수록 큼)
+_decor = (None, [], [])                         # (맵, 해골 자리, 촛대 자리): 층마다 한 번만 계산
 
 
 def look_at(x, y):
@@ -102,14 +115,20 @@ def solid(c, r):
 
 
 def wall_height(c, r):
-    """벽 높이 (타일). 주인공 바로 앞(아래쪽 1~2줄, 좌우 한 칸)에서 주인공을 가리는 벽만 낮춤 (옆쪽 벽은 그대로)"""
-    p = server.player
-    if p is None:
-        return game_settings.VIEW_WALL_H
-    pc, pr = level.cell_of(p.x, p.y)                   # 주인공이 있는 칸
-    if pr < r <= pr + 2 and abs(c - pc) <= 1:
+    """벽 높이 (타일). 맵 맨 아래 가장자리 벽과 그 바깥 바위는 항상 낮게 (카메라 쪽이라 주인공을 가리지 않게)"""
+    if r >= ROWS - 1:
         return CUT_H
     return game_settings.VIEW_WALL_H
+
+
+def wall_tex(c, r, part):
+    """벽 칸에 입힐 그림 이름. part: 'top'(윗면) 또는 'face'(앞·옆면)"""
+    if not (art.ok and AI_TILES):
+        return 't_wall%d' % level.theme
+    if part == 'face' and cell(c, r) == 'S':
+        return 'a_spikewall'
+    v = (c * 7 + r * 13) % 2
+    return ('a_wtop%d' if part == 'top' else 'a_wfront%d') % v
 
 
 class Batch:
@@ -119,7 +138,8 @@ class Batch:
         self.v, self.i = [], []
 
     def poly(self, corners, uv, shades, tris):
-        """꼭짓점들(타일 좌표 tx, tz, th)을 투영해서 담음. shades: 꼭짓점마다 밝기(0~1) 또는 색 (r, g, b)"""
+        """꼭짓점들(타일 좌표 tx, tz, th)을 투영해서 담음.
+        shades: 꼭짓점마다 밝기(0~1, AI 그림이면 층 테마 색으로 물듦) 또는 색 (r, g, b)"""
         pts = []
         for tx, tz, th in corners:
             if depth_of(tz, th) < 0.3:
@@ -129,9 +149,10 @@ class Batch:
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
         if max(xs) < 0 or min(xs) > W or max(ys) < 0 or min(ys) > H:
             return                                      # 화면 밖은 그리지 않음
+        t = TINTS[level.theme % len(TINTS)] if art.ok and AI_TILES else (1.0, 1.0, 1.0)
         n = len(self.v)
         for (sx, sy), (u, v), s in zip(pts, uv, shades):
-            col = s if isinstance(s, tuple) else (255 * s, 255 * s, 255 * s)
+            col = s if isinstance(s, tuple) else (255 * s * t[0], 255 * s * t[1], 255 * s * t[2])
             self.v.append((sx, sy, col, u, v))
         self.i += [n + k for k in tris]
 
@@ -141,7 +162,7 @@ class Batch:
         self.poly(corners, uv, shades, (0, 1, 2, 0, 2, 3))
 
     def draw(self, name=None):
-        """name: 입힐 타일 그림 이름 (None 이면 꼭짓점 색만 칠함)"""
+        """name: 입힐 그림 이름 (None 이면 꼭짓점 색만 칠함)"""
         if not self.v:
             return
         verts = (sdl2.SDL_Vertex * len(self.v))()
@@ -157,6 +178,22 @@ class Batch:
             sdl2.SDL_SetRenderDrawBlendMode(_pc.renderer, sdl2.SDL_BLENDMODE_BLEND)
         sdl2.SDL_RenderGeometry(_pc.renderer, tex, verts, len(self.v), idx, len(self.i))
         self.v, self.i = [], []
+
+
+class Group:
+    """그림 이름마다 Batch 를 하나씩 두고, 모았다가 한꺼번에 그림"""
+
+    def __init__(self):
+        self.b = {}
+
+    def get(self, name):
+        if name not in self.b:
+            self.b[name] = Batch()
+        return self.b[name]
+
+    def draw(self):
+        for name, b in self.b.items():
+            b.draw(name)
 
 
 def box3(b, x1, x2, z1, z2, h1, h2, tint=(1.0, 1.0, 1.0)):
@@ -193,19 +230,60 @@ def face_spikes(b, c, r, h):
                 spike(b, (c + 1, r + t, hh), (c + 1 + SPIKE_L, r + t, hh), (0, 1))
 
 
+def decor():
+    """해골 더미, 촛대 자리 (층마다 한 번만 계산). 촛대는 위쪽이 벽인 바닥에만, 시작 위치와 출구 근처는 비움"""
+    global _decor
+    if _decor[0] is level.grid:
+        return _decor[1], _decor[2]
+    skulls, candles = [], []
+    sc, sr = level.cell_of(*level.start)
+    ec, er = level.cell_of(*level.exit_pos)
+    f = server.floor * 7
+    for r in range(1, ROWS - 1):
+        for c in range(1, COLS - 1):
+            if level.grid[r][c] != '.' or abs(c - sc) + abs(r - sr) < 3 or abs(c - ec) + abs(r - er) < 2:
+                continue
+            if cell(c, r - 1) == '#' and (c * 37 + r * 91 + f) % DECOR_CANDLE == 0:
+                candles.append((c, r))
+            elif (c * 73 + r * 151 + f) % DECOR_SKULL == 0:
+                skulls.append((c, r))
+    _decor = (level.grid, skulls, candles)
+    return skulls, candles
+
+
+def candle_lights(t):
+    """촛대 불빛 (월드 x, y, 반경): 어둠에 더하는 작은 빛, 살짝 일렁임"""
+    if not art.ok:
+        return []
+    out = []
+    for c, r in decor()[1]:
+        x, y = level.tile_center(c, r)
+        out.append((x, y + 14, CANDLE_LIGHT * (1 + 0.06 * math.sin(t * 7 + c))))
+    return out
+
+
 def floor_name(c, r):
-    """칸마다 바닥에 입힐 타일 그림 이름 (벽·가시벽·구덩이 칸은 None: 따로 그림)"""
+    """칸마다 바닥에 입힐 그림 이름 (벽·가시벽·구덩이 칸은 None: 따로 그림)"""
     ch = level.grid[r][c]
-    t = level.theme
     if ch in '#SO':
         return None
+    if art.ok and AI_TILES:
+        return 'a_floor%d' % (((c // 2) * 5 + (r // 2) * 11) % 4)
     if ch == '^':
-        return 't_fdown%d' % t                  # 바닥 가시는 구멍만 깔고, 올라온 가시는 WallRow 가 세워서 그림
-    return 't_floor%d%s' % (t, 'b' if (c * 7 + r * 13) % 11 == 0 else 'a')
+        return 't_fdown%d' % level.theme
+    return 't_floor%d%s' % (level.theme, 'b' if (c * 7 + r * 13) % 11 == 0 else 'a')
+
+
+def floor_uv(c, r):
+    """AI 바닥 그림 한 칸은 게임 타일 2 × 2 를 덮음: 이 타일이 쓰는 4분의 1 영역 (코드 타일이면 전체)"""
+    if not (art.ok and AI_TILES):
+        return UV
+    u0, v0 = (c % 2) * 0.5, (r % 2) * 0.5
+    return [(u0 + E, v0 + E), (u0 + 0.5 - E, v0 + E), (u0 + 0.5 - E, v0 + 0.5 - E), (u0 + E, v0 + 0.5 - E)]
 
 
 def draw_pits():
-    """구덩이: 바닥보다 PIT_D 만큼 꺼진 밑바닥 + 안쪽 벽 (위는 밝고 아래로 갈수록 어두움).
+    """구덩이: 바닥보다 PIT_D 만큼 꺼진 밑바닥 + 안쪽 벽 (위는 밝고 아래로 갈수록 거의 검게).
     바닥보다 먼저 그려서, 앞쪽 바닥이 구덩이 안쪽을 자연스럽게 가리게 함"""
     bottom, walls = Batch(), Batch()
     d = -PIT_D
@@ -213,73 +291,86 @@ def draw_pits():
         for c in range(COLS):
             if level.grid[r][c] != 'O':
                 continue
-            bottom.quad([(c, r, d), (c + 1, r, d), (c + 1, r + 1, d), (c, r + 1, d)], UV, 0.35)
+            bottom.quad([(c, r, d), (c + 1, r, d), (c + 1, r + 1, d), (c, r + 1, d)], UV, 0.15)
             if cell(c, r - 1) != 'O':                      # 안쪽 위쪽 벽 (정면으로 보임)
-                walls.quad([(c, r, 0), (c + 1, r, 0), (c + 1, r, d), (c, r, d)], UV, [0.8, 0.8, 0.15, 0.15])
+                walls.quad([(c, r, 0), (c + 1, r, 0), (c + 1, r, d), (c, r, d)], UV, [1.0, 1.0, 0.08, 0.08])
             if cell(c - 1, r) != 'O' and cx > c:           # 안쪽 왼쪽 벽 (카메라가 오른쪽에 있을 때 보임)
-                walls.quad([(c, r, 0), (c, r + 1, 0), (c, r + 1, d), (c, r, d)], UV, [0.6, 0.6, 0.1, 0.1])
+                walls.quad([(c, r, 0), (c, r + 1, 0), (c, r + 1, d), (c, r, d)], UV, [0.7, 0.7, 0.05, 0.05])
             if cell(c + 1, r) != 'O' and cx < c + 1:       # 안쪽 오른쪽 벽 (카메라가 왼쪽에 있을 때 보임)
                 walls.quad([(c + 1, r + 1, 0), (c + 1, r, 0), (c + 1, r, d), (c + 1, r + 1, d)],
-                           UV, [0.6, 0.6, 0.1, 0.1])
-    bottom.draw('t_pit')
-    walls.draw('t_wall%d' % level.theme)
+                           UV, [0.7, 0.7, 0.05, 0.05])
+    bottom.draw('a_pit' if art.ok else 't_pit')
+    walls.draw('a_pitrim' if art.ok else 't_wall%d' % level.theme)
 
 
 def draw_floor():
-    """바닥: 구덩이를 먼저 그리고, 칸마다 사각형 하나 (같은 그림끼리 묶어서 그림)"""
+    """바닥: 구덩이를 먼저 그리고, 칸마다 사각형 하나 (같은 그림끼리 묶어서 그림).
+    AI 그림이면 바닥 가시 칸에 구멍 그림을 덧입히고, 해골 더미를 바닥에 눕혀서 깔기"""
     draw_pits()
-    batches = {}
+    floors, holes = Group(), Batch()
     for r in range(ROWS):
         for c in range(COLS):
             name = floor_name(c, r)
-            if name:
-                batches.setdefault(name, Batch()).quad(
-                    [(c, r, 0), (c + 1, r, 0), (c + 1, r + 1, 0), (c, r + 1, 0)], UV, 1.0)
-    for name, b in batches.items():
-        b.draw(name)
+            if not name:
+                continue
+            quad = [(c, r, 0), (c + 1, r, 0), (c + 1, r + 1, 0), (c, r + 1, 0)]
+            floors.get(name).quad(quad, floor_uv(c, r), 1.0)
+            if art.ok and AI_TILES and level.grid[r][c] == '^':
+                holes.quad(quad, UV, 1.0)
+    floors.draw()
+    if not art.ok:
+        return
+    holes.draw('a_holes')
+    skulls = Batch()
+    for c, r in decor()[0]:
+        skulls.quad([(c + 0.1, r + 0.1, 0), (c + 0.9, r + 0.1, 0), (c + 0.9, r + 0.9, 0), (c + 0.1, r + 0.9, 0)],
+                    UV, 0.9)
+    skulls.draw('a_skull')
 
 
 def draw_exit(c, r):
-    """출구: 기둥 두 개와 위를 잇는 돌 사이로, 위층으로 올라가는 계단이 보이는 아치.
-    열쇠가 없으면 쇠창살로 잠겨 있고, 열쇠를 들면 창살이 사라지고 계단이 금빛으로 물들며 끝에서 빛이 남"""
+    """출구: 아치 앞(카메라 쪽)에서 아치까지 올라가는 계단과, 계단 꼭대기에서 이어지는 아치 안쪽 통로.
+    열쇠가 없으면 아치가 쇠창살로 잠겨 있고, 열쇠를 들면 창살이 사라지고 계단이 금빛으로 물들며 통로에서 빛이 남"""
     x1, x2 = c + 0.5 - ARCH_W / 2, c + 0.5 + ARCH_W / 2
     z1, z2 = r + 0.5 - ARCH_D / 2, r + 0.5 + ARCH_D / 2
-    top = ARCH_H * 0.78                                         # 통로 높이 (위를 잇는 돌 아래)
+    top = ARCH_H * 0.78                                         # 통로 위쪽 (위를 잇는 돌 아래)
     ix1, ix2 = x1 + PILLAR, x2 - PILLAR                         # 통로 안쪽 가로 범위
+    land = STEPS * STEP_H                                       # 계단 꼭대기 = 아치 안 바닥 높이
     opened = server.has_key
-    dz, sh = 0.3, top / (STEPS + 1)                             # 계단 한 칸의 깊이, 높이
-    zt = z2 - STEPS * dz                                        # 계단 맨 끝 (위층으로 이어지는 곳)
-    glow = (255, 210, 120) if opened else (20, 16, 30)
-    back = Batch()                                              # 계단 끝: 열리면 빛, 잠기면 어둠
-    back.quad([(ix1, zt, top), (ix2, zt, top), (ix2, zt, STEPS * sh), (ix1, zt, STEPS * sh)], UV, [glow] * 4)
-    back.draw()
-    stairs = Batch()
     tint = (1.25, 1.05, 0.7) if opened else (0.8, 0.8, 0.9)     # 열리면 계단이 금빛으로 물듦
-    for k in reversed(range(STEPS)):                            # 먼(높은) 계단부터
-        box3(stairs, ix1, ix2, z2 - (k + 1) * dz, z2 - k * dz, 0, (k + 1) * sh, tint)
-    stairs.draw('t_wall%d' % level.theme)
+    glow = (255, 210, 120) if opened else (20, 16, 30)
+    stone_tex = 'a_wfront0' if art.ok and AI_TILES else 't_wall%d' % level.theme
+    step_tex = 'a_wtop1' if art.ok and AI_TILES else stone_tex
+    back = Batch()                                              # 아치 안쪽 통로: 열리면 빛, 잠기면 어둠
+    back.quad([(ix1, z1, top), (ix2, z1, top), (ix2, z1, land), (ix1, z1, land)], UV, [glow] * 4)
+    back.draw()
     stone = Batch()
+    box3(stone, ix1, ix2, z1, z2, 0, land, tint)                # 아치 안 바닥 (계단 꼭대기)
     box3(stone, x1, ix1, z1, z2, 0, ARCH_H)                     # 왼쪽 기둥
     box3(stone, ix2, x2, z1, z2, 0, ARCH_H)                     # 오른쪽 기둥
     box3(stone, x1, x2, z1, z2, top, ARCH_H)                    # 위를 잇는 돌
-    stone.draw('t_wall%d' % level.theme)
-    if opened:
-        return
-    bars = Batch()                                              # 잠겨 있으면 쇠창살 (세로 5개, 가로 2개)
-    for i in range(5):
-        bx = ix1 + (ix2 - ix1) * (i + 0.5) / 5
-        bars.quad([(bx - 0.03, z2, top), (bx + 0.03, z2, top), (bx + 0.03, z2, 0), (bx - 0.03, z2, 0)],
-                  UV, [IRON] * 4)
-    for hh in (top * 0.35, top * 0.75):
-        bars.quad([(ix1, z2, hh + 0.04), (ix2, z2, hh + 0.04), (ix2, z2, hh - 0.04), (ix1, z2, hh - 0.04)],
-                  UV, [IRON] * 4)
-    bars.draw()
+    stone.draw(stone_tex)
+    if not opened:
+        bars = Batch()                                          # 잠겨 있으면 쇠창살 (세로 5개, 가로 2개)
+        for i in range(5):
+            bx = ix1 + (ix2 - ix1) * (i + 0.5) / 5
+            bars.quad([(bx - 0.03, z2, top), (bx + 0.03, z2, top), (bx + 0.03, z2, land), (bx - 0.03, z2, land)],
+                      UV, [IRON] * 4)
+        for k in (0.35, 0.75):
+            hh = land + (top - land) * k
+            bars.quad([(ix1, z2, hh + 0.04), (ix2, z2, hh + 0.04), (ix2, z2, hh - 0.04), (ix1, z2, hh - 0.04)],
+                      UV, [IRON] * 4)
+        bars.draw()
+    stairs = Batch()
+    for i in range(STEPS):                                      # 아치 쪽(높은 계단)부터 앞쪽(낮은 계단) 순서로
+        box3(stairs, ix1, ix2, z2 + i * STEP_D, z2 + (i + 1) * STEP_D, 0, (STEPS - i) * STEP_H, tint)
+    stairs.draw(step_tex)
 
 
 def draw_barrel(bx, bz, rad, h, n=10):
-    """나무통: 몸통을 n 조각으로 둘러 세운 원통 + 쇠테 두 줄 + 둥근 뚜껑 (색만 칠함, 오른쪽이 밝음).
-    카메라 쪽을 보는 조각만, 먼 조각부터 그림"""
-    b = Batch()
+    """나무통: 몸통을 n 조각으로 둘러 세운 원통 + 둥근 뚜껑 (오른쪽이 밝음).
+    AI 그림이 있으면 몸통에 AI 나무통 그림을 감싸고, 없으면 나무색 + 쇠테 두 줄. 카메라 쪽 조각만, 먼 조각부터"""
+    body = Batch()
     segs = []
     for i in range(n):
         a1, a2 = math.tau * i / n, math.tau * (i + 1) / n
@@ -291,30 +382,41 @@ def draw_barrel(bx, bz, rad, h, n=10):
         lit = 0.55 + 0.35 * math.cos(am)                        # 오른쪽이 밝음
         p1 = (bx + math.cos(a1) * rad, bz + math.sin(a1) * rad)
         p2 = (bx + math.cos(a2) * rad, bz + math.sin(a2) * rad)
-        wood = tuple(v * lit for v in WOOD)
-        band = tuple(v * lit for v in BAND)
-        b.quad([(p1[0], p1[1], h), (p2[0], p2[1], h), (p2[0], p2[1], 0), (p1[0], p1[1], 0)],
-               UV, [wood] * 4)
+        side = [(p1[0], p1[1], h), (p2[0], p2[1], h), (p2[0], p2[1], 0), (p1[0], p1[1], 0)]
+        if art.ok:                                              # 그림의 왼쪽~오른쪽을 원통 둘레에 펼쳐 붙임
+            u1, u2 = 0.5 + 0.5 * math.cos(a1), 0.5 + 0.5 * math.cos(a2)
+            body.quad(side, [(u1, BARREL_LID), (u2, BARREL_LID), (u2, 1 - E), (u1, 1 - E)],
+                      [(255 * lit, 255 * lit, 255 * lit)] * 4)
+            continue
+        body.quad(side, UV, [tuple(v * lit for v in WOOD)] * 4)
         for t1, t2 in ((0.22, 0.32), (0.68, 0.78)):            # 쇠테 두 줄
-            b.quad([(p1[0], p1[1], h * t2), (p2[0], p2[1], h * t2), (p2[0], p2[1], h * t1), (p1[0], p1[1], h * t1)],
-                   UV, [band] * 4)
-    pts = [(bx, bz, h)]                                         # 뚜껑: 가운데에서 둘레로 부채꼴
+            body.quad([(p1[0], p1[1], h * t2), (p2[0], p2[1], h * t2), (p2[0], p2[1], h * t1), (p1[0], p1[1], h * t1)],
+                      UV, [tuple(v * lit for v in BAND)] * 4)
+    body.draw('a_barrel' if art.ok else None)
+    lid = Batch()                                               # 뚜껑: 가운데에서 둘레로 부채꼴
+    pts = [(bx, bz, h)]
+    uvs = [(0.5, BARREL_LID / 2)]                               # AI 그림의 뚜껑 타원 가운데
     for i in range(n):
         a = math.tau * i / n
         pts.append((bx + math.cos(a) * rad, bz + math.sin(a) * rad, h))
+        uvs.append((0.5 + 0.48 * math.cos(a), BARREL_LID / 2 + BARREL_LID * 0.48 * math.sin(a)))
+    tris = [k for i in range(n) for k in (0, 1 + i, 1 + (i + 1) % n)]
+    if art.ok:                                                  # AI 나무통 그림의 윗부분(뚜껑 타원)을 그대로 입힘
+        lid.poly(pts, uvs, [(255, 255, 255)] * (n + 1), tris)
+        lid.draw('a_barrel')
+        return
     cols = [tuple(min(255, v * 1.15) for v in LID)] + [LID] * n
-    b.poly(pts, [(0, 0)] * (n + 1), cols, [k for i in range(n) for k in (0, 1 + i, 1 + (i + 1) % n)])
-    b.draw()
-
+    lid.poly(pts, [(0, 0)] * (n + 1), cols, tris)
+    lid.draw()
 
 def stand(name, x, y, w, h, lift=0.0):
-    """세워서 그리기: 바닥 (x, y)에서 lift(px) 높이에 아래쪽을 붙이고 화면에서 위로 h 만큼 (바닥 가시)"""
+    """세워서 그리기: 바닥 (x, y)에서 lift(px) 높이에 아래쪽을 붙이고 화면에서 위로 h 만큼 (기둥, 촛대, 바닥 가시)"""
     sx, sy, k = project(x, y, lift)
     IMG[name].draw(sx + OFF[0], sy + h * k / 2 + OFF[1], w * k, h * k)
 
 
 class WallRow:
-    """한 줄의 벽·가시벽 블록과 나무통·출구·바닥 가시.
+    """한 줄의 벽·가시벽 블록과 나무통·기둥·출구·바닥 가시·촛대.
     캐릭터 레이어에 넣어서, 줄 가운데보다 위(뒤)에 있는 캐릭터는 이 줄의 벽에 가려지게 함"""
 
     def __init__(self, r):
@@ -327,36 +429,53 @@ class WallRow:
     def draw(self):
         r = self.r
         cols = sorted((c for c in range(-PAD, COLS + PAD) if solid(c, r)), key=lambda c: -abs(c + 0.5 - cx))
-        walls, steel = Batch(), Batch()                            # 이 줄의 벽, 가시를 각각 한 번에 그림
+        faces, tops, steel = Group(), Group(), Batch()             # 앞·옆면, 윗면, 가시·테두리를 각각 모아서 그림
         for c in cols:                                             # 화면 가운데에서 먼 벽부터
             h = wall_height(c, r)
             left = wall_height(c - 1, r) if solid(c - 1, r) else 0.0     # 옆·앞 칸이 낮으면 그 차이만큼 면을 그림
             right = wall_height(c + 1, r) if solid(c + 1, r) else 0.0
             front = wall_height(c, r + 1) if solid(c, r + 1) else 0.0
+            face = faces.get(wall_tex(c, r, 'face'))
             if c > cx and left < h:                                # 왼쪽 옆면 (카메라보다 오른쪽 벽)
-                walls.quad([(c, r, h), (c, r + 1, h), (c, r + 1, left), (c, r, left)], UV, 0.55)
+                face.quad([(c, r, h), (c, r + 1, h), (c, r + 1, left), (c, r, left)], UV, WALL_SIDE)
             if c + 1 < cx and right < h:                           # 오른쪽 옆면 (카메라보다 왼쪽 벽)
-                walls.quad([(c + 1, r + 1, h), (c + 1, r, h), (c + 1, r, right), (c + 1, r + 1, right)], UV, 0.55)
-            if front < h:                                          # 앞면
-                walls.quad([(c, r + 1, h), (c + 1, r + 1, h), (c + 1, r + 1, front), (c, r + 1, front)], UV, 0.75)
-            walls.quad([(c, r, h), (c + 1, r, h), (c + 1, r + 1, h), (c, r + 1, h)], UV, 1.0)   # 윗면
+                face.quad([(c + 1, r + 1, h), (c + 1, r, h), (c + 1, r, right), (c + 1, r + 1, right)],
+                          UV, WALL_SIDE)
+            if front < h:                                          # 앞면 + 윗면 앞쪽 가장자리의 밝은 테두리
+                face.quad([(c, r + 1, h), (c + 1, r + 1, h), (c + 1, r + 1, front), (c, r + 1, front)],
+                          UV, WALL_FRONT)
+                steel.quad([(c, r + 1 - RIM_W, h), (c + 1, r + 1 - RIM_W, h), (c + 1, r + 1, h), (c, r + 1, h)],
+                           UV, [RIM] * 4)
+            tops.get(wall_tex(c, r, 'top')).quad([(c, r, h), (c + 1, r, h), (c + 1, r + 1, h), (c, r + 1, h)],
+                                                 UV, WALL_TOP)
             if cell(c, r) == 'S':
                 face_spikes(steel, c, r, h)
-        walls.draw('t_wall%d' % level.theme)
-        steel.draw()                                               # 옆으로 튀어나온 가시 (색만)
+        faces.draw()
+        tops.draw()
+        steel.draw()                                               # 테두리, 옆으로 튀어나온 가시 (색만)
         if not 0 <= r < ROWS:
             return
-        for c in range(COLS):                                      # 나무통, 출구, 올라온 바닥 가시
+        candles = decor()[1] if art.ok else []
+        for c in range(COLS):                                      # 나무통·기둥, 출구, 올라온 바닥 가시, 촛대
             ch = level.grid[r][c]
             x, y = level.tile_center(c, r)
             if ch == 'B':
                 s = 0.8 + ((c * 31 + r * 17) % 4) * 0.1          # 통마다 크기가 조금씩 다름
-                img_draw('shadow', x, y - 6, 34 * s, 10 * s, 0.8)
-                draw_barrel(c + 0.5, r + 0.5, 0.38 * s, 0.95 * s)
+                if art.ok and (c * 31 + r * 17) % 3 == 0:          # 셋 중 하나는 부서진 기둥
+                    img_draw('shadow', x, y - 8, 30, 9, 0.8)
+                    stand('a_pillar', x, y - 14, 30, 38)
+                else:
+                    img_draw('shadow', x, y - 6, 34 * s, 10 * s, 0.8)
+                    draw_barrel(c + 0.5, r + 0.5, 0.38 * s, 0.95 * s)
             elif ch == 'E':
                 draw_exit(c, r)
             elif ch == '^' and level.spikes_up(c, r):
-                self.draw_spikes(c, 2, 16, 8, 12)                  # 구멍에서 가시 2 × 2
+                if art.ok:
+                    stand('a_spikes', x, y - 14, 30, 24)           # 구멍에서 솟은 가시 그림
+                else:
+                    self.draw_spikes(c, 2, 16, 8, 12)              # 구멍에서 가시 2 × 2
+            elif (c, r) in candles:
+                stand('a_candle', x, y + 6, CANDLE_W, CANDLE_H)    # 벽 앞 촛대
 
     def draw_spikes(self, c, n, span, w, h):
         """바닥 칸 위에 가시를 n × n 개 세워서 그림 (먼 줄부터). span = 가시가 퍼진 너비(px)"""

@@ -4,9 +4,11 @@ import random
 import game_framework
 import game_world
 from draw_util import img_draw, IMG, say, get_font, text_width
+import art
+import draw_util
 
 SIGN_GAP = 3                     # 떠오르는 숫자에서 부호(+, -)와 숫자 사이 간격 (px)
-
+FX_ROT = 0.0                     # 베기 궤적 그림 방향 보정 (라디안): 바라보는 방향과 어긋나면 조절
 
 class Particle:
     """작은 네모 조각 (도트 느낌): 사방으로 튀었다가 사라짐"""
@@ -105,6 +107,40 @@ class Dying:
     def draw(self):
         self.e.draw_dying(max(0.05, self.t / Dying.TIME))
 
+class Flash:
+    """AI 이펙트 그림(effects.png 4 × 4)의 한 줄을 0.3초 동안 4장 넘기며, 빛을 더하는 방식으로 그림.
+    row 0: 베기 궤적, 1: 타격 불꽃, 2: 빛 구슬 착지 고리, 3: 처치 빛 알갱이"""
+    TIME = 0.3
+
+    def __init__(self, x, y, row, size, rad=0.0):
+        self.x, self.y = x, y
+        self.row, self.size, self.rad = row, size, rad
+        self.t = 0.0
+
+    def update(self):
+        self.t += game_framework.frame_time
+        if self.t >= Flash.TIME:
+            game_world.remove_object(self)
+
+    def draw(self):
+        img = art.fx
+        if img is None:
+            return
+        fw, fh = img.w // 4, img.h // 4
+        col = min(3, int(self.t / Flash.TIME * 4))
+        x, y, s = self.x, self.y, self.size
+        if draw_util.CAM:
+            x, y, k = draw_util.CAM.project(x, y)
+            s *= k
+        img.clip_composite_draw(col * fw, (3 - self.row) * fh, fw, fh, self.rad, '',
+                                x + draw_util.OFF[0], y + draw_util.OFF[1], s, s)
+
+
+def flash(x, y, row, size, rad=0.0):
+    """AI 이펙트 한 번 (그림이 없으면 아무것도 안 함)"""
+    if art.ok:
+        game_world.add_object(Flash(x, y, row, size, rad), game_world.LAYER_FX)
+
 
 def burst(x, y, img, n, speed=110):
     """조각 n개를 한꺼번에 흩뿌림"""
@@ -113,7 +149,7 @@ def burst(x, y, img, n, speed=110):
 
 def slash(x, y, ang, reach, arc):
     game_world.add_object(Slash(x, y, ang, reach, arc), game_world.LAYER_FX)
-
+    flash(x + math.cos(ang) * reach * 0.45, y + math.sin(ang) * reach * 0.45, 0, reach * 1.9, ang + FX_ROT)
 
 def text(x, y, s, color='w', size=22, icon=None):
     game_world.add_object(FloatText(x, y, s, color, size, icon), game_world.LAYER_FX)
@@ -122,3 +158,4 @@ def text(x, y, s, color='w', size=22, icon=None):
 def dying(e):
     """죽은 적 자리에 죽는 모습을 남김 (어둠 아래 캐릭터 레이어: 빛이 닿아야 보임)"""
     game_world.add_object(Dying(e), game_world.LAYER_CHAR)
+    flash(e.x, e.y + 16, 3, 90)                  # 보랏빛 처치 빛 알갱이

@@ -52,6 +52,7 @@ class Orb:
     def land(self):
         self.flying = False
         effects.burst(self.x, self.y, 'px_gold', 10, 90)
+        effects.flash(self.x, self.y, 2, 110)            # 바닥에 빛 고리가 퍼짐
 
     def light(self):
         """이 구슬이 밝히는 빛 (x, y, 반경). 꺼지기 전 1초 동안 점점 작아짐"""

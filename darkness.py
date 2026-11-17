@@ -54,6 +54,8 @@ class Darkness:
         rad = server.light_radius() * (1 + 0.02 * math.sin(t * 9))       # 빛이 살짝 일렁임
         lights = ([(p.x, p.y + 20, rad)] + [o.light() for o in server.orbs] +
                   [(e.x, e.y + 10, game_settings.THIEF_LIGHT) for e in server.enemies if e.carry > 0])
+        if game_settings.PERSPECTIVE:
+            lights += camera.candle_lights(t)                             # 촛대 불빛        
         if game_settings.PERSPECTIVE:                                     # 원근 시점: 어둠은 화면 기준으로
             draw_util.CAM = None
             draw_darkness(camera.screen_lights(lights), camera.squash())

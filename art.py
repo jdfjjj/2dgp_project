@@ -1,0 +1,129 @@
+"""AI로 만든 그림(images 폴더)을 게임에 맞게 손질해서 불러옴.
+- 2 × 2 칸으로 나누고, 분홍 배경(#FF00FF)을 지우고, 도트 크기로 줄임
+- 손질한 그림은 escape_assets 에 저장해 두고 다음부터는 바로 불러옴 (원본이 바뀌면 다시 만듦)
+- 그림 파일이 하나라도 없으면 ok = False 로 두고, 코드로 그린 예전 그림을 그대로 씀"""
+import os
+
+import sdl2
+from pico2d import load_image
+
+import game_settings
+import resources
+import sheet
+import draw_util
+
+ART_VER = 1                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
+TILE_PX = 64                     # 줄인 타일 그림 한 칸 크기 (px)
+FLOOR_PX = 128                   # 바닥 그림 한 칸 크기 (게임 타일 2 × 2 를 덮음)
+PROP_PX = 64                     # 소품 그림 높이 (px)
+PARTS = {                        # 이름: (원본 파일, 가로 칸, 세로 칸, 크기, 종류)
+    'a_floor0': ('tiles_floor.png', 0, 0, FLOOR_PX, 'tile'),    # tile: 꽉 찬 타일
+    'a_floor1': ('tiles_floor.png', 1, 0, FLOOR_PX, 'tile'),
+    'a_floor2': ('tiles_floor.png', 0, 1, FLOOR_PX, 'tile'),
+    'a_floor3': ('tiles_floor.png', 1, 1, FLOOR_PX, 'tile'),
+    'a_wtop0': ('tiles_wall.png', 0, 0, TILE_PX, 'tile'),       # 벽 윗면 2종
+    'a_wtop1': ('tiles_wall.png', 1, 0, TILE_PX, 'tile'),
+    'a_wfront0': ('tiles_wall.png', 0, 1, TILE_PX, 'tile'),     # 벽 앞면 2종
+    'a_wfront1': ('tiles_wall.png', 1, 1, TILE_PX, 'tile'),
+    'a_spikewall': ('tiles_trap.png', 1, 1, TILE_PX, 'tile'),   # 가시벽
+    'a_pit': ('tiles_trap2.png', 0, 0, TILE_PX, 'tile'),        # 구덩이 밑바닥
+    'a_pitrim': ('tiles_trap2.png', 1, 0, TILE_PX, 'tile'),     # 구덩이 안쪽 벽
+    'a_spikes': ('tiles_trap2.png', 0, 1, TILE_PX, 'key'),      # key: 분홍 배경을 지움 (올라온 바닥 가시)
+    'a_holes': ('tiles_trap2.png', 1, 1, TILE_PX, 'key'),       # 가시 구멍
+    'a_barrel': ('props.png', 0, 0, PROP_PX, 'prop'),           # prop: 배경을 지우고 그림만 잘라 냄
+    'a_skull': ('props.png', 1, 0, PROP_PX, 'prop'),
+    'a_pillar': ('props.png', 0, 1, PROP_PX, 'prop'),
+    'a_candle': ('props.png', 1, 1, PROP_PX, 'prop'),
+}
+FX_FILE = 'effects.png'          # 4 × 4 이펙트 (검은 배경, 빛을 더하는 방식으로 그림)
+ok = False                       # AI 그림을 다 불러왔는지
+fx = None                        # 이펙트 그림
+
+
+def _is_key(r, g, b, a):
+    """지울 배경인지: 거의 투명하거나 분홍(#FF00FF 근처)"""
+    return a <= 40 or (r > 150 and b > 150 and g < 120 and r - g > 70 and b - g > 70)
+
+
+def _bbox(w, px, x0, y0, cw, ch):
+    """칸 안에서 배경이 아닌 점들을 감싸는 사각형 (그림만 잘라 내기용)"""
+    left, top, right, bottom = cw, ch, -1, -1
+    for y in range(0, ch, 2):
+        row = (y0 + y) * w
+        for x in range(0, cw, 2):
+            i = (row + x0 + x) * 4
+            if not _is_key(px[i], px[i + 1], px[i + 2], px[i + 3]):
+                left, right = min(left, x), max(right, x)
+                top, bottom = min(top, y), max(bottom, y)
+    if right < 0:
+        return x0, y0, cw, ch
+    return x0 + left, y0 + top, min(cw - left, right - left + 2), min(ch - top, bottom - top + 2)
+
+
+def _shrink(w, px, x0, y0, cw, ch, ow, oh, key):
+    """원본의 (x0, y0, cw, ch) 영역을 ow × oh 로 줄임: 칸마다 3 × 3 점의 평균 색.
+    key=True 면 배경 점은 빼고 평균, 절반 넘게 배경인 칸은 투명"""
+    out = bytearray(ow * oh * 4)
+    for ty in range(oh):
+        for tx in range(ow):
+            rs = gs = bs = n = 0
+            for sy in (0.2, 0.5, 0.8):
+                yy = y0 + min(ch - 1, int((ty + sy) * ch / oh))
+                for sx in (0.2, 0.5, 0.8):
+                    xx = x0 + min(cw - 1, int((tx + sx) * cw / ow))
+                    i = (yy * w + xx) * 4
+                    r, g, b, a = px[i], px[i + 1], px[i + 2], px[i + 3]
+                    if key and _is_key(r, g, b, a):
+                        continue
+                    rs, gs, bs, n = rs + r, gs + g, bs + b, n + 1
+            if n == 0 or (key and n < 5):
+                continue
+            o = (ty * ow + tx) * 4
+            out[o:o + 4] = bytes((rs // n, gs // n, bs // n, 255))
+    return out
+
+
+def _make(name, src_file, col, row, size, kind):
+    """그림 한 조각을 손질해서 escape_assets 에 저장하고 경로를 돌려줌 (이미 최신이면 그대로)"""
+    src = os.path.join(sheet.IMG_DIR, src_file)
+    dst = os.path.join(game_settings.GEN_DIR, '%s_v%d.png' % (name, ART_VER))
+    if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+        return dst
+    got = sheet._surface_bytes(src)
+    if not got:
+        return None
+    print('AI 그림 손질하는 중... %s (처음 한 번만)' % name)
+    w, h, px = got
+    cw, ch = w // 2, h // 2
+    x0, y0 = col * cw, row * ch
+    if kind == 'prop':
+        x0, y0, cw, ch = _bbox(w, px, x0, y0, cw, ch)
+        ow, oh = max(1, round(size * cw / ch)), size
+    else:
+        ow = oh = size
+    out = _shrink(w, px, x0, y0, cw, ch, ow, oh, kind != 'tile')
+    resources.write_png(dst, ow, oh, lambda x, y: out[(y * ow + x) * 4:(y * ow + x) * 4 + 4])
+    return dst
+
+
+def load():
+    """AI 그림을 손질해서 불러옴 (캔버스를 연 뒤에). 원본이 하나라도 없으면 ok = False"""
+    global ok, fx
+    files = {p[0] for p in PARTS.values()} | {FX_FILE}
+    missing = sorted(f for f in files if not os.path.exists(os.path.join(sheet.IMG_DIR, f)))
+    if missing:
+        print('[art] AI 그림이 없어서 예전 그림을 씁니다:', ', '.join(missing))
+        return
+    os.makedirs(game_settings.GEN_DIR, exist_ok=True)
+    draw_util.set_smooth(False)
+    for name, (f, col, row, size, kind) in PARTS.items():
+        path = _make(name, f, col, row, size, kind)
+        if not path:
+            print('[art] 그림 읽기 실패:', f)
+            return
+        draw_util.IMG[name] = load_image(path)
+    draw_util.set_smooth(True)                                   # 이펙트는 부드럽게 늘림
+    fx = load_image(os.path.join(sheet.IMG_DIR, FX_FILE))
+    draw_util.set_smooth(False)
+    sdl2.SDL_SetTextureBlendMode(fx.texture, sdl2.SDL_BLENDMODE_ADD)   # 검은 배경은 사라지고 빛만 더해짐
+    ok = True

@@ -79,6 +79,7 @@ def hit_enemy(e, dmg, nx, ny):
         e.knock(nx, ny)
         return
     e.hp -= dmg
+    effects.flash(e.x, e.y + 18, 1, 64)                  # 타격 불꽃    
     effects.burst(e.x, e.y + 8, 'px_gold' if e.armor else 'px_lav', 8)
     if e.hp <= 0:
         if e.armor:
@@ -273,7 +274,7 @@ def check_traps():
     if level.spike_at(p.x, p.y):
         hurt_player(*level.tile_center(*level.cell_of(p.x, p.y)))
         return
-    spot = level.touching(p.x, p.y, p.r + 2, 'S')
+    spot = level.touching(p.x, p.y, p.r + 8, 'S')
     if spot:
         hurt_player(*spot)
 

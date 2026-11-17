@@ -4,6 +4,7 @@ import game_settings
 import resources
 import game_framework
 import title_mode
+import art
 
 resources.prepare()
 open_canvas(game_settings.W, game_settings.H)
@@ -12,5 +13,6 @@ try:
 except Exception:
     pass
 resources.load()
+art.load()
 game_framework.run(title_mode)
 close_canvas()
