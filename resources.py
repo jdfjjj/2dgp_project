@@ -8,7 +8,7 @@ from pico2d import load_image
 import game_settings
 import draw_util
 
-ASSET_VERSION = 'w2c'
+ASSET_VERSION = 'w3a'
 
 
 def gp(name):
@@ -234,6 +234,56 @@ def wall_fn(th):
     return px
 
 
+def fspike_fn(th, seed, up):
+    """바닥 가시: up이면 솟은 가시 4개, 아니면 가시가 들어간 구멍 4개 (바닥 무늬 위에)"""
+    base = floor_fn(th, seed, False)
+
+    def px(x, y):
+        for cx, cy in ((8, 9), (24, 9), (8, 25), (24, 25)):
+            u, v = x + 0.5 - cx, y - cy
+            if not up:
+                if math.hypot(u, v) < 2.2:
+                    return (16, 14, 22, 255)
+            elif -7 <= v <= 2 and abs(u) <= (v + 7) * 0.45:
+                return (215, 220, 235, 255) if u >= 0 else (135, 140, 165, 255)   # 오른쪽이 밝음
+            elif v == 3 and abs(u) <= 4:
+                return (20, 18, 28, 255)                                         # 가시 그림자
+        return base(x, y)
+    return px
+
+
+def spikewall_px(x, y):
+    """가시벽: 어두운 돌 위로 날카로운 가시 4개가 솟아 있음"""
+    for cx in (4, 12, 20, 28):
+        u = x + 0.5 - cx
+        if 4 <= y <= 28 and abs(u) <= (y - 4) * 3.6 / 24:
+            if y == 28:
+                return (30, 28, 40, 255)
+            return (225, 228, 240, 255) if u >= 0 else (140, 144, 168, 255)
+    return vary((44, 40, 58, 255), noise(x, y, 7), 5)
+
+
+def pit_px(x, y):
+    """구덩이 바닥: 거의 검은색"""
+    return vary((10, 8, 14, 255), noise(x, y, 9), 3)
+
+
+def pit_edge_px(x, y):
+    """구덩이 안쪽 벽 (위쪽 가장자리에 붙임): 아래로 갈수록 어두워짐"""
+    if y == 0:
+        return (120, 112, 140, 255)
+    v = 90 - y * 7
+    col = (v, v - 6, v + 12, 255)
+    if y in (4, 8) or x % 16 == (0 if y < 4 else 8):
+        col = shade(col, -18)
+    return vary(col, noise(x, y, 11), 4)
+
+
+def pit_lip_px(x, y):
+    """구덩이 아래쪽 가장자리의 얇은 턱"""
+    return (70, 64, 86, 255) if y == 0 else (40, 36, 52, 255)
+
+
 # ─────────── 빛 효과 ───────────
 def glow_fn(color, size=128):
     c = (size - 1) / 2
@@ -328,6 +378,12 @@ def build_images():
         gen('t_floor%da' % i, 32, 32, floor_fn(th, i + 1, False))
         gen('t_floor%db' % i, 32, 32, floor_fn(th, i + 1, True))
         gen('t_wall%d' % i, 32, 32, wall_fn(th))
+        gen('t_fspike%d' % i, 32, 32, fspike_fn(th, i + 1, True))
+        gen('t_fdown%d' % i, 32, 32, fspike_fn(th, i + 1, False))
+    gen('t_spike', 32, 32, spikewall_px)
+    gen('t_pit', 32, 32, pit_px)
+    gen('pit_edge', 32, 12, pit_edge_px)
+    gen('pit_lip', 32, 4, pit_lip_px)
     gen('glow_w', 128, 128, glow_fn((255, 250, 255)), True)
     gen('glow_l', 128, 128, glow_fn((190, 160, 255)), True)
     gen('glow_y', 128, 128, glow_fn((255, 210, 90)), True)
