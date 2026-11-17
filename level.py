@@ -2,11 +2,13 @@ import math
 import random
 
 import game_settings
+import game_framework
 from game_settings import TILE, COLS, ROWS
 from draw_util import img_draw
 
 grid = []                                # grid[줄][칸] = 글자
 theme = 0                                # 층 배경 테마 번호
+clock = 0.0                              # 바닥 가시가 오르내리는 시간
 start = (0, 0)                           # 시작 위치 (화면 좌표)
 
 
@@ -70,6 +72,17 @@ def move(o, dx, dy):
         o.y += dy
 
 
+def spikes_up(c, r):
+    """바닥 가시가 올라와 있는지: SPIKE_TIME마다 오르내리고, 이웃 칸은 번갈아 움직임"""
+    t = game_settings.SPIKE_TIME
+    return (clock + ((c + r) % 2) * t) % (t * 2) < t
+
+
+def spike_at(x, y):
+    """(x, y)에 올라온 바닥 가시가 있는지"""
+    return ch_at(x, y) == '^' and spikes_up(*cell_of(x, y))
+
+
 def build(rows):
     """맵 글자 목록으로 grid를 만들고 시작 위치를 찾음 ('#' 벽, '.' 바닥, 'B' 나무통, 'P' 시작 위치)"""
     global grid, start
@@ -87,6 +100,20 @@ def draw_tile(c, r):
     if ch == '#':
         img_draw('t_wall%d' % theme, x, y, TILE, TILE)
         return
+    if ch == 'S':
+        img_draw('t_spike', x, y, TILE, TILE)
+        return
+    if ch == 'O':
+        img_draw('t_pit', x, y, TILE, TILE)
+        if r > 0 and grid[r - 1][c] != 'O':                  # 위쪽 가장자리: 구덩이 안쪽 벽이 보임
+            img_draw('pit_edge', x, y + 10, TILE, 12)
+        if r < ROWS - 1 and grid[r + 1][c] != 'O':           # 아래쪽 가장자리: 얇은 턱
+            img_draw('pit_lip', x, y - 14, TILE, 4)
+        return
+    if ch == '^':
+        name = 't_fspike%d' if spikes_up(c, r) else 't_fdown%d'
+        img_draw(name % theme, x, y, TILE, TILE)
+        return
     variant = 'b' if (c * 7 + r * 13) % 11 == 0 else 'a'     # 가끔 금 간 바닥
     img_draw('t_floor%d%s' % (theme, variant), x, y, TILE, TILE)
     if ch == 'B':
@@ -99,7 +126,8 @@ class LevelView:
     """맵 전체를 그리는 객체 (게임 월드의 바닥 레이어에 넣음)"""
 
     def update(self):
-        pass
+        global clock
+        clock += game_framework.frame_time
 
     def draw(self):
         for r in range(ROWS):
