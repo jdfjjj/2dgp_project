@@ -50,6 +50,7 @@ class Enemy:
         self.recover_t = 0.0                     # 내려찍은 뒤 멈춰 있는 남은 시간
         self.slam_cd = 0.0                       # 다음 내려찍기까지 남은 시간
         self.trap_cd = 0.0                       # 바닥 가시에 다시 다치기까지 남은 시간
+        self.seek = False                        # 어슬렁거리며 주인공 쪽으로 가는 중인지
         self.pick_wander()
 
     def feet(self):
@@ -68,14 +69,13 @@ class Enemy:
 
     # ── 어슬렁거리기 ──
     def pick_wander(self):
-        """어슬렁거릴 방향 고르기: 잠깐 멈추거나, 대부분은 주인공 쪽으로(조금 흔들리게), 나머지는 아무 쪽으로"""
+        """어슬렁거릴 방향 고르기: 잠깐 멈추거나, 대부분은 주인공 쪽으로(벽은 돌아서), 나머지는 아무 쪽으로"""
         r = random.random()
-        p = server.player
+        self.seek = False
         if r < 0.1:
             self.dir = (0.0, 0.0)                # 잠깐 멈춰 있기
-        elif r < 0.1 + SEEK_CHANCE and p:
-            a = math.atan2(p.y - self.y, p.x - self.x) + random.uniform(-0.7, 0.7)
-            self.dir = (math.cos(a), math.sin(a))
+        elif r < 0.1 + SEEK_CHANCE and server.player:
+            self.seek = True                     # 방향은 wander 에서 매번 길 찾기로 정함
         else:
             a = random.uniform(0, math.tau)
             self.dir = (math.cos(a), math.sin(a))
@@ -85,6 +85,9 @@ class Enemy:
         self.timer -= dt
         if self.timer <= 0:
             self.pick_wander()
+        if self.seek:                            # 주인공 쪽으로 갈 땐 벽을 돌아서
+            p = server.player
+            self.dir = self.toward(p.x, p.y)
         self.step(self.dir[0] * self.walk_speed * dt, self.dir[1] * self.walk_speed * dt)
 
     def toward(self, tx, ty):
