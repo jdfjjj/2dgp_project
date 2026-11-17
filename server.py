@@ -276,3 +276,18 @@ def check_traps():
     spot = level.touching(p.x, p.y, p.r + 2, 'S')
     if spot:
         hurt_player(*spot)
+
+
+def check_exit(dt):
+    """출구 검사: 열쇠를 들고 출구에 닿으면 층 통과, 열쇠가 없으면 '잠김 처치/필요' 표시 (1.2초에 한 번)"""
+    global locked_t, cleared
+    locked_t = max(0.0, locked_t - dt)
+    p = player
+    ex, ey = level.exit_pos
+    if p.hearts <= 0 or math.hypot(p.x - ex, p.y - ey) > 22:
+        return
+    if has_key:
+        cleared = True
+    elif locked_t <= 0:
+        locked_t = 1.2
+        effects.text(p.x, p.y + 70, '잠김 %d/%d' % (min(kills, need), need), 'g', 18)

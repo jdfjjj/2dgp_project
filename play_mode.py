@@ -72,8 +72,13 @@ def update():
     server.update_light(dt)
     server.check_contacts()
     server.check_traps()
+    server.check_exit(dt)
     if server.player.hearts > 0:
         server.play_time += dt
+    if server.cleared:                         # 열쇠를 들고 출구에 들어가면 다음 층
+        server.floor += 1
+        start_floor()
+        return
     if server.dead_t > 0:                      # 쓰러지고 잠깐 뒤 게임 오버
         server.dead_t -= dt
         if server.dead_t <= 0:

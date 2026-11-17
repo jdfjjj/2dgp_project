@@ -3,6 +3,7 @@ import math
 import game_framework
 import game_settings
 import server
+import level
 from game_settings import W, HUD_Y, CELL, LIGHT_CORE
 from draw_util import box, img_draw
 
@@ -55,6 +56,10 @@ class Darkness:
         hx, hy = p.hand()
         img_draw('glow_y', hx, hy, 40, 40, 0.7 + 0.15 * math.sin(t * 11))  # 손의 빛
         img_draw('glow_w', hx, hy, 8, 8, 0.9)
+        if server.has_key:                                                # 열쇠를 들면: 머리 위 열쇠, 출구가 은은히 빛남
+            img_draw('i_key', p.x, p.feet() + 82 + math.sin(t * 4) * 3, 22, 10)
+            ex, ey = level.exit_pos
+            img_draw('glow_y', ex, ey + 8, 90, 90, 0.2 + 0.15 * math.sin(t * 3))
         for e in server.enemies:                                          # 내려찍기 경고 원, 적 눈빛과 !, ?
             e.draw_warn()
             e.draw_mark()
