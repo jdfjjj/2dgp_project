@@ -1,3 +1,4 @@
+import draw_util
 import server
 import enemy
 import game_settings
@@ -10,6 +11,8 @@ BAR_TICKS = 10                           # 게이지를 나누는 칸 수
 
 def draw():
     """화면 위쪽 정보창: 하트, 그 아래 가운데에 빛 게이지"""
+    draw_util.CAM = None                                             # 정보창은 화면 기준으로 (원근 투영 끄기)
+    box('dark', 0, HUD_Y, W, H)                                      # 정보창 배경 (바닥이 비치지 않게)
     box('px_lav', 0, HUD_Y, W, HUD_Y + 1, 0.25)                      # 정보창 아래 경계선
     draw_hearts((HUD_Y + H) / 2)
     draw_goal((HUD_Y + H) / 2)

@@ -5,6 +5,7 @@ from pico2d import load_image
 
 import game_settings
 import resources
+import draw_util
 
 IMG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'images')
 ALPHA_CUT = bytes(0 if a <= 40 else 1 for a in range(256))     # 거의 투명한 점은 무시
@@ -253,14 +254,19 @@ class Sheet:
 
     def draw(self, col, row, x, y, height, flip='', sx=1.0, sy=1.0, rad=0.0, alpha=1.0, eyes=False):
         """(x, y) = 발 위치, height = 화면에 보일 키(px). 도트 그림은 가장 가까운 정수 배로 그림.
-        eyes=True면 밝은 점(눈)만 남긴 그림을 같은 자리에 그림"""
+        eyes=True면 밝은 점(눈)만 남긴 그림을 같은 자리에 그림.
+        원근 시점(draw_util.CAM)이면 발 위치를 투영하고 멀수록 작게 (정수 배 맞춤은 안 함)"""
         img = self.eyes if eyes else self.image
         f = self.frames.get((col, row))
         if not f or img is None:
             return
+        cam = draw_util.CAM
+        if cam:
+            x, y, kk = cam.project(x, y)
+            height *= kk
         left, top, bw, bh, foot = f
         k = height / (self.row_h[row] if self.per_row else self.ref_h)
-        if self.pixel:
+        if self.pixel and not cam:
             k = max(1, round(k))
         w, h = bw * k * sx, bh * k * sy
         dx = (bw / 2 - foot) * k * sx

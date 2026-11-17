@@ -70,6 +70,13 @@ THEMES = [
 SPIKE_TIME = 1.2                 # 바닥 가시가 올라와 있는(내려가 있는) 시간 (초)
 TRAP_CD = 0.8                    # 적이 바닥 가시에 다시 다치기까지 (초)
 
+# ─────────── 원근 시점 ───────────
+PERSPECTIVE = True               # True면 비스듬히 내려다보는 원근 시점, False면 바로 위에서 보는 평면 화면
+VIEW_TILT = 65                   # 내려다보는 각도 (도). 90이면 바로 위에서
+VIEW_DIST = 12.0                 # 카메라와 주인공 사이 거리 (타일). 작을수록 가까이 확대
+VIEW_FOV = 540.0                 # 화면 확대 정도 (주인공 근처 타일 한 칸 ≈ VIEW_FOV / VIEW_DIST px)
+VIEW_WALL_H = 2.0                # 벽 높이 (타일)
+
 
 # ─────────── 적 ───────────
 ENEMY_DEF = {                    # row: enemies.png 줄, walk/chase: 배회/추격 속도(km/h), r: 충돌 반지름

@@ -4,21 +4,23 @@ import game_framework
 import game_settings
 import server
 import level
+import draw_util
+import camera
 from game_settings import W, HUD_Y, CELL, LIGHT_CORE
 from draw_util import box, img_draw
 
 
-def draw_darkness(lights):
+def draw_darkness(lights, squash=1.0):
     """화면을 CELL 크기 칸으로 나눠서, 칸마다 빛들을 기준으로 어둠의 진하기를 정함.
     lights: [(x, y, 반경), ...]  빛 가운데(LIGHT_CORE)는 완전히 밝고, 바깥으로 갈수록 빠르게 어두워짐.
-    빛이 여러 개 겹치면 더 밝아짐"""
+    빛이 여러 개 겹치면 더 밝아짐. squash: 원근 시점에서 바닥의 빛이 세로로 눌려 보이는 비율"""
     for gy in range(0, HUD_Y, CELL):
         run = None                                   # 완전히 어두운 칸이 이어지는 시작 위치
         for gx in range(0, W, CELL):
             cx, cy = gx + CELL / 2, gy + CELL / 2
             a = 1.0
             for lx, ly, rad in lights:
-                d = math.hypot(cx - lx, cy - ly) / rad
+                d = math.hypot(cx - lx, (cy - ly) / squash) / rad
                 if d < 1.0:
                     t = max(0.0, (d - LIGHT_CORE) / (1 - LIGHT_CORE))
                     a *= t * t * (3 - 2 * t)
@@ -36,13 +38,15 @@ def draw_darkness(lights):
 
 
 class Darkness:
-    """맵 위를 덮는 어둠과 빛 (게임 월드의 어둠 레이어에 넣음)"""
+    """맵 위를 덮는 어둠과 빛 (게임 월드의 어둠 레이어에 넣음). 원근 시점이면 카메라도 여기서 주인공을 따라감"""
 
     def __init__(self):
         self.clock = 0.0
 
     def update(self):
         self.clock += game_framework.frame_time
+        if game_settings.PERSPECTIVE:
+            camera.follow(server.player)
 
     def draw(self):
         p = server.player
@@ -50,7 +54,12 @@ class Darkness:
         rad = server.light_radius() * (1 + 0.02 * math.sin(t * 9))       # 빛이 살짝 일렁임
         lights = ([(p.x, p.y + 20, rad)] + [o.light() for o in server.orbs] +
                   [(e.x, e.y + 10, game_settings.THIEF_LIGHT) for e in server.enemies if e.carry > 0])
-        draw_darkness(lights)
+        if game_settings.PERSPECTIVE:                                     # 원근 시점: 어둠은 화면 기준으로
+            draw_util.CAM = None
+            draw_darkness(camera.screen_lights(lights), camera.squash())
+            draw_util.CAM = camera
+        else:
+            draw_darkness(lights)
         p.draw_aim()                                                      # 공격 범위 부채꼴
         img_draw('glow_y', p.x, p.y + 20, rad * 2.2, rad * 2.2, 0.06)     # 빛이 닿는 곳의 따뜻한 기운
         hx, hy = p.hand()

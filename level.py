@@ -4,6 +4,9 @@ from collections import deque
 
 import game_settings
 import game_framework
+import game_world
+import draw_util
+import camera
 from game_settings import TILE, COLS, ROWS
 from draw_util import img_draw
 
@@ -206,13 +209,24 @@ def draw_tile(c, r):
 
 
 class LevelView:
-    """맵 전체를 그리는 객체 (게임 월드의 바닥 레이어에 넣음)"""
+    """맵 전체를 그리는 객체 (게임 월드의 바닥 레이어에 넣음).
+    원근 시점이면 바닥만 그리고, 벽·나무통·출구는 줄마다 camera.WallRow 가 캐릭터 레이어에서 그림"""
+
+    def __init__(self):
+        if game_settings.PERSPECTIVE:
+            camera.look_at(*start)                                   # 새 층: 카메라를 시작 위치로
+            game_world.add_objects([camera.WallRow(r) for r in range(-camera.PAD, ROWS + camera.PAD)],
+                                   game_world.LAYER_CHAR)
 
     def update(self):
         global clock
         clock += game_framework.frame_time
 
     def draw(self):
+        if game_settings.PERSPECTIVE:
+            draw_util.CAM = camera                                   # 여기부터 그리는 월드는 원근 투영 (정보창에서 끔)
+            camera.draw_floor()
+            return
         for r in range(ROWS):
             for c in range(COLS):
                 draw_tile(c, r)

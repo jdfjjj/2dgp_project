@@ -8,7 +8,7 @@ from pico2d import load_image
 import game_settings
 import draw_util
 
-ASSET_VERSION = 'w3b'
+ASSET_VERSION = 'w3c'
 
 
 def gp(name):
@@ -284,6 +284,16 @@ def pit_lip_px(x, y):
     return (70, 64, 86, 255) if y == 0 else (40, 36, 52, 255)
 
 
+def spike_px(x, y):
+    """세워서 그리는 가시 하나 (8×16): 위가 뾰족, 오른쪽이 밝음"""
+    u = x + 0.5 - 4
+    if abs(u) > (y + 1) * 4 / 16:
+        return (0, 0, 0, 0)
+    if y == 15:
+        return (40, 38, 52, 255)
+    return (230, 232, 244, 255) if u >= 0 else (140, 144, 168, 255)
+
+
 def door_px(x, y):
     """출구 아치문 (32×40): 돌 테두리, 안쪽은 아래로 갈수록 밝아지는 어두운 통로"""
     cx = 15.5
@@ -411,6 +421,7 @@ def build_images():
     gen('pit_edge', 32, 12, pit_edge_px)
     gen('pit_lip', 32, 4, pit_lip_px)
     gen('door', 32, 40, door_px)
+    gen('spike', 8, 16, spike_px)
     gen('glow_w', 128, 128, glow_fn((255, 250, 255)), True)
     gen('glow_l', 128, 128, glow_fn((190, 160, 255)), True)
     gen('glow_y', 128, 128, glow_fn((255, 210, 90)), True)
