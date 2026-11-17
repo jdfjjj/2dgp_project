@@ -49,6 +49,7 @@ class Enemy:
         self.slam_t = 0.0                        # 내려찍기 준비 남은 시간
         self.recover_t = 0.0                     # 내려찍은 뒤 멈춰 있는 남은 시간
         self.slam_cd = 0.0                       # 다음 내려찍기까지 남은 시간
+        self.trap_cd = 0.0                       # 바닥 가시에 다시 다치기까지 남은 시간
         self.pick_wander()
 
     def feet(self):
@@ -86,14 +87,26 @@ class Enemy:
             self.pick_wander()
         self.step(self.dir[0] * self.walk_speed * dt, self.dir[1] * self.walk_speed * dt)
 
+    def avoid_pit(self, dx, dy):
+        """구덩이로 들어가는 쪽 움직임은 빼서, 구덩이 가장자리를 따라 걷게 함"""
+        if level.ch_at(self.x + dx, self.y + dy) != 'O':
+            return dx, dy
+        if level.ch_at(self.x + dx, self.y) != 'O':
+            return dx, 0.0
+        if level.ch_at(self.x, self.y + dy) != 'O':
+            return 0.0, dy
+        return 0.0, 0.0
+
     def step(self, dx, dy):
         ox, oy = self.x, self.y
+        want = abs(dx) + abs(dy) > 0
+        dx, dy = self.avoid_pit(dx, dy)
         level.move(self, dx, dy)
         if abs(dx) > 0.01:
             self.face = 1 if dx > 0 else -1
         moved = abs(self.x - ox) + abs(self.y - oy)
-        if self.state == 'wander' and (dx or dy) and moved < 0.01:
-            self.pick_wander()                   # 벽에 막히면 다른 방향으로
+        if self.state == 'wander' and want and moved < 0.01:
+            self.pick_wander()                   # 벽이나 구덩이에 막히면 다른 방향으로
 
     # ── 맞았을 때 ──
     def alert(self):
@@ -190,6 +203,7 @@ class Enemy:
         self.clock += dt
         self.mark_t = max(0.0, self.mark_t - dt)
         self.expose_t = max(0.0, self.expose_t - dt)
+        self.trap_cd = max(0.0, self.trap_cd - dt)
         if self.hit_t > 0:                       # 맞고 밀려나는 중엔 다른 행동 안 함
             self.hit_t -= dt
             level.move(self, self.kx * dt, self.ky * dt)
