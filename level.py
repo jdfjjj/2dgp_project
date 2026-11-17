@@ -25,7 +25,7 @@ def ch_at(x, y):
     return '#'
 
 
-SOLID = '#B'                             # 지나갈 수 없는 칸: 벽, 나무통
+SOLID = '#BS'                            # 지나갈 수 없는 칸: 벽, 나무통, 가시벽
 
 
 def random_spots(n, avoid, min_d):
@@ -44,17 +44,22 @@ def can_see(x1, y1, x2, y2):
     n = max(1, int(math.hypot(x2 - x1, y2 - y1) / 8))
     for i in range(1, n):
         t = i / n
-        if ch_at(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t) == '#':
+        if ch_at(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t) in '#S':
             return False
     return True
 
 
-def blocked(x, y, r):
-    """(x, y)가 중심이고 반지름 r인 몸이 벽이나 통에 닿는지 (몸의 네 모서리를 검사)"""
+def touching(x, y, r, chars):
+    """(x, y)가 중심이고 반지름 r인 몸의 네 모서리 중 chars 칸에 닿은 곳이 있으면 그 칸의 가운데, 없으면 None"""
     for px, py in ((x - r, y - r), (x + r, y - r), (x - r, y + r), (x + r, y + r)):
-        if ch_at(px, py) in SOLID:
-            return True
-    return False
+        if ch_at(px, py) in chars:
+            return tile_center(*cell_of(px, py))
+    return None
+
+
+def blocked(x, y, r):
+    """(x, y)가 중심이고 반지름 r인 몸이 지나갈 수 없는 칸에 닿는지"""
+    return touching(x, y, r, SOLID) is not None
 
 
 def move(o, dx, dy):

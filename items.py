@@ -34,7 +34,7 @@ class Orb:
 
     def fly(self, dt):
         dx, dy = self.vx * dt, self.vy * dt
-        if level.ch_at(self.x + dx, self.y + dy) == '#':    # 벽에 닿으면 그 앞에 떨어짐
+        if level.ch_at(self.x + dx, self.y + dy) in '#S':   # 벽에 닿으면 그 앞에 떨어짐
             self.land()
             return
         self.x += dx
