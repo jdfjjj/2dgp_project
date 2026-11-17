@@ -8,7 +8,7 @@ from pico2d import load_image
 import game_settings
 import draw_util
 
-ASSET_VERSION = 'w3a'
+ASSET_VERSION = 'w3b'
 
 
 def gp(name):
@@ -284,6 +284,23 @@ def pit_lip_px(x, y):
     return (70, 64, 86, 255) if y == 0 else (40, 36, 52, 255)
 
 
+def door_px(x, y):
+    """출구 아치문 (32×40): 돌 테두리, 안쪽은 아래로 갈수록 밝아지는 어두운 통로"""
+    cx = 15.5
+    inner = (8 <= x <= 23 and y >= 18) or (y < 18 and math.hypot(x - cx, y - 18) <= 8.2)
+    outer = (2 <= x <= 29 and y >= 14) or (y < 14 and math.hypot(x - cx, y - 14) <= 13.8)
+    if inner:
+        k = y / 39.0
+        return (24 + 30 * k, 14 + 18 * k, 40 + 50 * k, 255)
+    if outer:
+        stone = (92, 84, 118, 255)
+        row = y // 6
+        if y % 6 == 0 or (row % 2 == 0 and x % 8 == 0) or (row % 2 == 1 and x % 8 == 4):
+            stone = (52, 46, 70, 255)
+        return vary(stone, noise(x, y, 21), 6)
+    return (0, 0, 0, 0)
+
+
 # ─────────── 빛 효과 ───────────
 def glow_fn(color, size=128):
     c = (size - 1) / 2
@@ -323,6 +340,15 @@ HEART_ICON = [
     '..oRRro..',
     '...oro...',
     '....o....',
+]
+
+KEY_PAL = {'Y': (255, 215, 110), 'D': (180, 130, 40)}
+KEY_ICON = [                             # 열쇠 (11 × 5)
+    '.YY........',
+    'Y..Y.......',
+    'Y..YYYYYYYY',
+    'Y..Y....Y.Y',
+    '.YY.....D.D',
 ]
 
 
@@ -384,6 +410,7 @@ def build_images():
     gen('t_pit', 32, 32, pit_px)
     gen('pit_edge', 32, 12, pit_edge_px)
     gen('pit_lip', 32, 4, pit_lip_px)
+    gen('door', 32, 40, door_px)
     gen('glow_w', 128, 128, glow_fn((255, 250, 255)), True)
     gen('glow_l', 128, 128, glow_fn((190, 160, 255)), True)
     gen('glow_y', 128, 128, glow_fn((255, 210, 90)), True)
@@ -395,6 +422,7 @@ def build_images():
     sprite('i_light', LIGHT_ICON, LIGHT_PAL)
     sprite('i_heart', HEART_ICON, HEART_PAL)
     sprite('i_heart_e', HEART_ICON, HEART_EMPTY_PAL)
+    sprite('i_key', KEY_ICON, KEY_PAL)
     for name, col in SOLIDS.items():
         gen(name, 1, 1, lambda x, y, col=col: col)
 
