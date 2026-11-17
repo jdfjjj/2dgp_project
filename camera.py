@@ -48,6 +48,7 @@ DECOR_SKULL, DECOR_CANDLE = 23, 13              # 해골 더미, 촛대가 놓�
 CANDLE_LIGHT = 46                            # 촛불이 밝히는 반경 (px)
 SKULL_S = 1.3                                   # 해골 더미 크기 (타일)
 CANDLE_W, CANDLE_H = 22, 46                     # 촛대 크기 (px)
+SPIKE_W, SPIKE_H = 44, 36                       # 올라온 바닥 가시 그림 크기 (px)
 cx = cz = 0.0                                   # 카메라가 보는 곳 (타일 단위, z는 아래쪽 줄일수록 큼)
 _decor = (None, [], [])                         # (맵, 해골 자리, 촛대 자리): 층마다 한 번만 계산
 
@@ -471,7 +472,7 @@ class WallRow:
                 draw_exit(c, r)
             elif ch == '^' and level.spikes_up(c, r):
                 if art.ok:
-                    stand('a_spikes', x, y - 14, 30, 24)           # 구멍에서 솟은 가시 그림
+                    stand('a_spikes', x, y - 15, SPIKE_W, SPIKE_H)     # 구멍에서 솟은 가시 그림
                 else:
                     self.draw_spikes(c, 2, 16, 8, 12)              # 구멍에서 가시 2 × 2
             elif (c, r) in candles:
