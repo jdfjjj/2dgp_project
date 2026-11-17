@@ -13,6 +13,7 @@ clock = 0.0                              # 바닥 가시가 오르내리는 시�
 start = (0, 0)                           # 시작 위치 (화면 좌표)
 flow = {}                                # 칸 → 주인공까지 걸음 수 (길 찾기)
 flow_from = None                         # 마지막으로 길 찾기를 계산한 주인공 칸
+exit_pos = (0, 0)                        # 출구 위치 (화면 좌표)
 
 
 def tile_center(c, r):
@@ -42,6 +43,39 @@ def random_spots(n, avoid, min_d):
             if grid[r][c] == '.' and math.hypot(x - avoid[0], y - avoid[1]) >= min_d:
                 cells.append((x, y))
     return random.sample(cells, min(n, len(cells)))
+
+
+def place_exit(min_d):
+    """출구(아치문): 시작 위치에서 min_d 이상 떨어진 바닥 중 아무 데나 (가시벽 옆은 피함)"""
+    global exit_pos
+    far, near = [], []
+    for r in range(1, ROWS - 1):
+        for c in range(1, COLS - 1):
+            if grid[r][c] != '.':
+                continue
+            if any(grid[r + dr][c + dc] == 'S' for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                continue
+            x, y = tile_center(c, r)
+            d = math.hypot(x - start[0], y - start[1])
+            (far if d >= min_d else near).append((c, r, d))
+    pool = far or sorted(near, key=lambda t: -t[2])[:5]      # 멀리 놓을 데가 없으면 가장 먼 곳 중에서
+    c, r, _ = random.choice(pool)
+    grid[r][c] = 'E'
+    exit_pos = tile_center(c, r)
+
+
+def near_floor(x, y):
+    """(x, y)에서 가장 가까운 빈 바닥 칸의 가운데 (열쇠·빛 조각을 구덩이나 가시 위에 떨어뜨리지 않게)"""
+    c0, r0 = cell_of(x, y)
+    for rad in range(6):
+        for dr in range(-rad, rad + 1):
+            for dc in range(-rad, rad + 1):
+                if max(abs(dc), abs(dr)) != rad:
+                    continue
+                c, r = c0 + dc, r0 + dr
+                if 0 < c < COLS - 1 and 0 < r < ROWS - 1 and grid[r][c] == '.':
+                    return tile_center(c, r)
+    return start
 
 
 def can_see(x1, y1, x2, y2):
@@ -167,6 +201,8 @@ def draw_tile(c, r):
         s = 0.8 + ((c * 31 + r * 17) % 4) * 0.1          # 통마다 크기가 조금씩 다름 (0.8 ~ 1.1배)
         img_draw('shadow', x, y - 11, 28 * s, 8 * s, 0.8)
         img_draw('barrel', x, y - 11 + 13 * s, 28 * s, 26 * s)
+    if ch == 'E':                                            # 출구 아치문 (바닥 위에)
+        img_draw('door', x, y + 4, 32, 40)
 
 
 class LevelView:
