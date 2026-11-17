@@ -63,6 +63,7 @@ def handle_events():
 
 def update():
     dt = game_framework.frame_time
+    level.update_flow(server.player.x, server.player.y)   # 주인공이 다른 칸으로 가면 길 찾기 다시
     game_world.update()
     server.update_light(dt)
     server.check_contacts()
