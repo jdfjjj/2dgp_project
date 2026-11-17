@@ -6,6 +6,7 @@ import game_framework
 import game_world
 import darkness
 import level
+import mapgen
 import server
 import items
 import hud
@@ -18,7 +19,7 @@ import gameover_mode
 
 def init():
     game_world.clear()
-    level.build()
+    level.build(mapgen.gen_map(0))
     game_world.add_object(level.LevelView(), game_world.LAYER_FLOOR)
     server.light_t = game_settings.START_LIGHT
     server.dead_t = 0.0
