@@ -1,5 +1,6 @@
 import math
 import random
+from collections import deque
 
 import game_settings
 import game_framework
@@ -10,6 +11,8 @@ grid = []                                # grid[줄][칸] = 글자
 theme = 0                                # 층 배경 테마 번호
 clock = 0.0                              # 바닥 가시가 오르내리는 시간
 start = (0, 0)                           # 시작 위치 (화면 좌표)
+flow = {}                                # 칸 → 주인공까지 걸음 수 (길 찾기)
+flow_from = None                         # 마지막으로 길 찾기를 계산한 주인공 칸
 
 
 def tile_center(c, r):
@@ -51,6 +54,17 @@ def can_see(x1, y1, x2, y2):
     return True
 
 
+def clear_path(x1, y1, x2, y2):
+    """두 점 사이를 똑바로 걸어갈 수 있는지 (벽, 나무통, 가시벽, 구덩이가 없으면 True)"""
+    n = max(1, int(math.hypot(x2 - x1, y2 - y1) / 8))
+    for i in range(1, n):
+        t = i / n
+        ch = ch_at(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)
+        if ch in SOLID or ch == 'O':
+            return False
+    return True
+
+
 def touching(x, y, r, chars):
     """(x, y)가 중심이고 반지름 r인 몸의 네 모서리 중 chars 칸에 닿은 곳이 있으면 그 칸의 가운데, 없으면 None"""
     for px, py in ((x - r, y - r), (x + r, y - r), (x - r, y + r), (x + r, y + r)):
@@ -72,6 +86,38 @@ def move(o, dx, dy):
         o.y += dy
 
 
+def update_flow(x, y):
+    """주인공이 있는 칸에서 BFS로 모든 칸까지 걸음 수를 계산 (주인공이 다른 칸으로 옮겼을 때만)"""
+    global flow, flow_from
+    here = cell_of(x, y)
+    if here == flow_from:
+        return
+    flow_from = here
+    flow = {here: 0}
+    q = deque([here])
+    while q:
+        c, r = q.popleft()
+        for nc, nr in ((c + 1, r), (c - 1, r), (c, r + 1), (c, r - 1)):
+            if (0 <= nc < COLS and 0 <= nr < ROWS and (nc, nr) not in flow
+                    and grid[nr][nc] not in SOLID and grid[nr][nc] != 'O'):
+                flow[(nc, nr)] = flow[(c, r)] + 1
+                q.append((nc, nr))
+
+
+def next_step(x, y):
+    """(x, y)에서 주인공 쪽으로 한 칸 다가가는 이웃 칸의 가운데 (길이 없거나 이미 같은 칸이면 None)"""
+    c, r = cell_of(x, y)
+    d = flow.get((c, r))
+    if d is None:
+        return None
+    best = None
+    for nc, nr in ((c + 1, r), (c - 1, r), (c, r + 1), (c, r - 1)):
+        nd = flow.get((nc, nr))
+        if nd is not None and nd < d:
+            d, best = nd, (nc, nr)
+    return tile_center(*best) if best else None
+
+
 def spikes_up(c, r):
     """바닥 가시가 올라와 있는지: SPIKE_TIME마다 오르내리고, 이웃 칸은 번갈아 움직임"""
     t = game_settings.SPIKE_TIME
@@ -85,8 +131,9 @@ def spike_at(x, y):
 
 def build(rows):
     """맵 글자 목록으로 grid를 만들고 시작 위치를 찾음 ('#' 벽, '.' 바닥, 'B' 나무통, 'P' 시작 위치)"""
-    global grid, start
+    global grid, start, flow_from
     grid = [list(row) for row in rows]
+    flow_from = None                             # 새 맵이면 길 찾기를 다시 계산
     for r, row in enumerate(grid):
         for c, ch in enumerate(row):
             if ch == 'P':
