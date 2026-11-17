@@ -18,19 +18,23 @@ import gameover_mode
 
 
 def init():
-    game_world.clear()
-    level.build(mapgen.gen_map(0))
-    game_world.add_object(level.LevelView(), game_world.LAYER_FLOOR)
-    server.light_t = game_settings.START_LIGHT
-    server.dead_t = 0.0
+    server.floor = 0
     server.play_time = 0.0
-    server.enemies = []
-    server.orbs = []
-    server.pickups = []
+    start_floor()
+
+
+def start_floor():
+    """지금 층(server.floor)을 새로 만듦: 랜덤 맵, 출구, 적, 빛 조각, 주인공 (하트와 빛은 층마다 다시 채움)"""
+    game_world.clear()
+    level.build(mapgen.gen_map(server.floor))
+    level.place_exit(game_settings.EXIT_MIN_DIST)
+    game_world.add_object(level.LevelView(), game_world.LAYER_FLOOR)
+    server.reset_floor()
     kinds = ['blob', 'blob', 'thief', 'brute']           # 시험용 배치 (층마다 적 구성은 다음에 정함)
     for kind, (x, y) in zip(kinds, level.random_spots(len(kinds), level.start, 170)):
         server.enemies.append(Enemy(kind, x, y))
     game_world.add_objects(server.enemies, game_world.LAYER_CHAR)
+    server.need = min(max(3, len(server.enemies) - 2), 14)   # 열쇠에 필요한 처치 수 (PRD 8.3)
     for x, y in level.random_spots(game_settings.SHARD_COUNT, level.start, 150):
         server.pickups.append(items.Pickup(x, y))
     game_world.add_objects(server.pickups, game_world.LAYER_ITEM)

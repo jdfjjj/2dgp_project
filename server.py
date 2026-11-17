@@ -14,6 +14,13 @@ orbs = []
 pickups = []
 dead_t = 0.0                               # 쓰러진 뒤 게임 오버까지 남은 시간
 play_time = 0.0                            # 이번 판 플레이 시간
+floor = 0                                  # 지금 층 (0부터, 화면에는 +1)
+kills = 0                                  # 이번 층에서 처치한 적 수
+need = 0                                   # 열쇠에 필요한 처치 수
+has_key = False                            # 열쇠를 들고 있는지
+key = None                                 # 바닥에 떨어진 열쇠
+cleared = False                            # 열쇠를 들고 출구에 들어갔는지 (다음 층으로)
+locked_t = 0.0                             # '잠김' 표시를 다시 띄우기까지 남은 시간
 light_t = game_settings.START_LIGHT        # 지금 빛의 양 (2주차부터 시간이 지나면 줄어듦)
 ST = dict(game_settings.BASE_STATS)        # 주인공 능력치 (3주차에 강화 카드로 오름)
 
@@ -34,6 +41,16 @@ def add_light(v):
     """빛을 채움 (최대 빛을 넘지 않게)"""
     global light_t
     light_t = min(ST['light_cap'], light_t + v)
+
+
+def reset_floor():
+    """층을 새로 시작할 때: 빛을 채우고, 목록과 처치 수, 열쇠를 비움"""
+    global light_t, dead_t, enemies, orbs, pickups, kills, need, has_key, key, cleared, locked_t
+    light_t = game_settings.START_LIGHT
+    dead_t = 0.0
+    enemies, orbs, pickups = [], [], []
+    kills = need = 0
+    has_key, key, cleared, locked_t = False, None, False, 0.0
 
 
 def player_attack():
