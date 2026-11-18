@@ -39,6 +39,7 @@ ARCH_W, ARCH_H, ARCH_D = 1.7, 2.3, 0.5          # 출구 아치 크기 (타일):
 PILLAR = 0.32                                   # 출구 기둥 굵기 (타일)
 STEPS, STEP_D, STEP_H = 4, 0.22, 0.14           # 출구 계단 수, 한 칸의 깊이·높이 (타일)
 IRON = (58, 58, 74)                             # 잠긴 출구 쇠창살 색
+STAIR_STEPS = 9                                 # 출구 계단 칸 수 (계단 세 칸에 나눠서)
 TRIM_LOCK, TRIM_OPEN, TRIM_W = (190, 150, 255), (255, 215, 120), 0.07   # 출구 테두리 색 (잠김, 열림), 두께 (타일)
 WOOD, BAND, LID = (122, 86, 64), (72, 68, 84), (138, 100, 74)   # 나무통 색: 몸통, 쇠테, 뚜껑
 BARREL_LID = 0.25                               # AI 나무통 그림에서 위쪽 뚜껑 부분 비율 (몸통에는 그 아래만 감쌈)
@@ -505,6 +506,43 @@ def draw_exit(c, r):
     stairs.draw(step_tex)
 
 
+def draw_stairs(c, r):
+    """출구 계단의 한 칸 (줄마다 WallRow 가 부름): 맨 아래 칸(E)에서 위쪽 두 칸(U)까지 STAIR_STEPS 칸으로 올라가는 돌계단.
+    꼭대기 칸 뒤에는 어두운 입구가 뚫린 돌 문간, 잠겨 있으면 맨 아래에 쇠창살"""
+    ec, er = level.cell_of(*level.exit_pos)
+    part = er - r                                               # 0: 맨 아래 칸, 1·2: 위쪽 칸
+    per = STAIR_STEPS // 3
+    hs = game_settings.EXIT_STAIR_H / STAIR_STEPS               # 계단 한 칸 높이
+    ds = 1.0 / per                                              # 계단 한 칸 깊이
+    tint = (1.0, 0.95, 0.85) if server.has_key else (0.85, 0.85, 0.95)
+    face_tex, top_tex = wall_tex(c, r, 'face'), wall_tex(c, r, 'top')
+    x1, x2 = c + 0.06, c + 0.94
+    if part == 2:                                               # 꼭대기 뒤 돌 문간 + 어두운 입구 (계단보다 먼저)
+        top = game_settings.EXIT_STAIR_H
+        gate = Batch()
+        box3(gate, c - 0.2, c + 1.2, r - 0.35, r, 0, top + 1.0)
+        gate.draw(face_tex)
+        dark = Batch()
+        dark.quad([(c + 0.12, r, top + 0.85), (c + 0.88, r, top + 0.85), (c + 0.88, r, top), (c + 0.12, r, top)],
+                  UV, [(10, 6, 18)] * 4)
+        dark.draw()
+    steps = Batch()
+    for s in reversed(range(per * part, per * part + per)):    # 이 칸의 계단: 위쪽(높은) 계단부터
+        za, zb = er + 1 - (s + 1) * ds, er + 1 - s * ds
+        box3(steps, x1, x2, za, zb, 0, (s + 1) * hs, tint)
+    steps.draw(top_tex)
+    if part == 0 and not server.has_key:                        # 잠겨 있으면 계단 아래 쇠창살
+        bars = Batch()
+        z, hb = er + 1, 0.9
+        for i in range(5):
+            bx = x1 + (x2 - x1) * (i + 0.5) / 5
+            bars.quad([(bx - 0.03, z, hb), (bx + 0.03, z, hb), (bx + 0.03, z, 0), (bx - 0.03, z, 0)], UV, [IRON] * 4)
+        for hh in (0.3, 0.7):
+            bars.quad([(x1, z, hh + 0.04), (x2, z, hh + 0.04), (x2, z, hh - 0.04), (x1, z, hh - 0.04)],
+                      UV, [IRON] * 4)
+        bars.draw()
+
+
 def draw_barrel(bx, bz, rad, h, n=10):
     """나무통: 몸통을 n 조각으로 둘러 세운 원통 + 둥근 뚜껑 (오른쪽이 밝음).
     AI 그림이 있으면 몸통에 AI 나무통 그림을 감싸고, 없으면 나무색 + 쇠테 두 줄. 카메라 쪽 조각만, 먼 조각부터"""
@@ -618,8 +656,8 @@ class WallRow:
                 else:
                     img_draw('shadow', x, y - 6, 34 * s, 10 * s, 0.8)
                     draw_barrel(c + 0.5, r + 0.5, 0.38 * s, 0.95 * s)
-            elif ch == 'E':
-                draw_exit(c, r)
+            elif ch in 'EU':
+                draw_stairs(c, r)                                  # 출구 계단 (줄마다 한 칸씩)
             elif ch == '^' and not art.spike_ok:
                 k = spike_rise(c, r)
                 if k > 0:

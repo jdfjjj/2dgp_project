@@ -21,6 +21,7 @@ has_key = False                            # 열쇠를 들고 있는지
 key = None                                 # 바닥에 떨어진 열쇠
 cleared = False                            # 열쇠를 들고 출구에 들어갔는지 (다음 층으로)
 locked_t = 0.0                             # '잠김' 표시를 다시 띄우기까지 남은 시간
+ascend_t = 0.0                             # 출구 계단을 걸어 올라가는 중 남은 시간 (0이면 아님)
 light_t = game_settings.START_LIGHT        # 지금 빛의 양 (2주차부터 시간이 지나면 줄어듦)
 ST = dict(game_settings.BASE_STATS)        # 주인공 능력치 (3주차에 강화 카드로 오름)
 
@@ -45,12 +46,12 @@ def add_light(v):
 
 def reset_floor():
     """층을 새로 시작할 때: 빛을 채우고, 목록과 처치 수, 열쇠를 비움"""
-    global light_t, dead_t, enemies, orbs, pickups, kills, need, has_key, key, cleared, locked_t
+    global light_t, dead_t, enemies, orbs, pickups, kills, need, has_key, key, cleared, locked_t, ascend_t
     light_t = game_settings.START_LIGHT
     dead_t = 0.0
     enemies, orbs, pickups = [], [], []
     kills = need = 0
-    has_key, key, cleared, locked_t = False, None, False, 0.0
+    has_key, key, cleared, locked_t, ascend_t = False, None, False, 0.0, 0.0
 
 
 def player_attack():
@@ -279,16 +280,34 @@ def check_traps():
         hurt_player(*spot)
 
 
+def ascend_progress():
+    """계단을 올라간 정도 0 → 1 (마지막 15%는 꼭대기 입구에서 멈춰 흐려짐)"""
+    if ascend_t <= 0:
+        return 0.0
+    return min(1.0, (1 - ascend_t / game_settings.ASCEND_TIME) / 0.85)
+
+
 def check_exit(dt):
-    """출구 검사: 열쇠를 들고 출구에 닿으면 층 통과, 열쇠가 없으면 '잠김 처치/필요' 표시 (1.2초에 한 번)"""
-    global locked_t, cleared
+    """출구 검사: 열쇠를 들고 계단 아래(E)에 닿으면 계단을 걸어 올라감 (ASCEND_TIME 뒤 층 통과).
+    열쇠가 없으면 '잠김 처치/필요' 표시 (1.2초에 한 번)"""
+    global locked_t, cleared, ascend_t
     locked_t = max(0.0, locked_t - dt)
     p = player
     ex, ey = level.exit_pos
+    if ascend_t > 0:                                   # 올라가는 중: 계단 위쪽(화면 위)으로 걸어 올라감
+        ascend_t -= dt
+        p.x = ex
+        p.y = ey + ascend_progress() * game_settings.EXIT_STAIR_LEN * game_settings.TILE
+        p.invuln = max(p.invuln, 0.2)
+        if ascend_t <= 0:
+            ascend_t = 0.0
+            cleared = True
+        return
     if p.hearts <= 0 or math.hypot(p.x - ex, p.y - ey) > 22:
         return
     if has_key:
-        cleared = True
+        ascend_t = game_settings.ASCEND_TIME
+        p.kx = p.ky = 0.0
     elif locked_t <= 0:
         locked_t = 1.2
         effects.text(p.x, p.y + 70, '잠김 %d/%d' % (min(kills, need), need), 'g', 18)

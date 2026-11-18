@@ -262,7 +262,7 @@ class Sheet:
             return
         cam = draw_util.CAM
         if cam:
-            x, y, kk = cam.project(x, y)
+            x, y, kk = cam.project(x, y, draw_util.LIFT)
             height *= kk
         left, top, bw, bh, foot = f
         k = height / (self.row_h[row] if self.per_row else self.ref_h)

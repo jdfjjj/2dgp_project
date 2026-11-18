@@ -9,6 +9,7 @@ import level
 import effects
 import server
 import sheet
+import draw_util
 import art
 from draw_util import img_draw, IMG
 
@@ -165,7 +166,7 @@ class Player:
         return True
 
     def handle_event(self, e):
-        if self.hearts <= 0:                       # 쓰러지면 입력을 받지 않음
+        if self.hearts <= 0 or server.ascend_t > 0:    # 쓰러지거나 계단을 올라가는 중엔 입력을 받지 않음
             return
         if e.type == SDL_KEYDOWN and e.key in game_settings.KEY_MOVE:
             self.held.add(e.key)
@@ -229,10 +230,14 @@ class Player:
                 self.kx = self.ky = 0.0
         if self.hearts <= 0:                       # 쓰러지면 움직이지 않음
             return
+        if server.ascend_t > 0:                    # 계단을 올라가는 중엔 움직이지 않음 (server.check_exit 가 옮김)
+            return
         self.update_aim()
         self.states[self.state].do(self)
 
     def draw(self):
+        if server.ascend_t > 0:                    # 계단을 올라가는 중엔 어둠 위에서 draw_ascend 로 그림
+            return
         if self.invuln > 0 and self.hearts > 0 and int(self.invuln * 14) % 2 == 0:
             return                                 # 무적 시간엔 깜빡임
         img_draw('shadow', self.x, self.feet() + 2, 34, 9, 0.9)
@@ -245,6 +250,15 @@ class Player:
         row = ROWS[(self.view, kind)]
         flip = 'h' if self.view == 'side' and self.face < 0 else ''
         Player.image.draw(col, row, self.x, self.feet(), PLAYER_HEIGHT, flip)
+
+    def draw_ascend(self):
+        """출구 계단을 올라가는 모습 (어둠 위에서 부름): 뒷모습으로 걸어 올라가다 꼭대기 입구에서 흐려짐"""
+        k = server.ascend_progress()
+        t = 1 - server.ascend_t / game_settings.ASCEND_TIME
+        alpha = 1.0 if t < 0.75 else max(0.0, (1 - t) / 0.25)
+        draw_util.LIFT = k * game_settings.EXIT_STAIR_H * game_settings.TILE
+        Player.image.draw(int(t * 10) % 4, ROWS[('back', 'walk')], self.x, self.feet(), PLAYER_HEIGHT, alpha=alpha)
+        draw_util.LIFT = 0.0
 
     def draw_aim(self):
         """공격 범위 부채꼴 (어둠 위에 그림): 평소엔 은은하게, 대기 중이면 흐렸다가 차오름.

@@ -34,7 +34,7 @@ def ch_at(x, y):
     return '#'
 
 
-SOLID = '#BS'                            # 지나갈 수 없는 칸: 벽, 나무통, 가시벽
+SOLID = '#BSU'                           # 지나갈 수 없는 칸: 벽, 나무통, 가시벽, 출구 계단 위쪽
 
 
 def random_spots(n, avoid, min_d):
@@ -49,21 +49,28 @@ def random_spots(n, avoid, min_d):
 
 
 def place_exit(min_d):
-    """출구(아치문): 시작 위치에서 min_d 이상 떨어진 바닥 중 아무 데나 (가시벽 옆은 피함)"""
+    """출구(위층 계단): 계단 맨 아래 칸 E 와 그 위쪽 두 칸 U(지나갈 수 없음).
+    시작 위치에서 min_d 이상 떨어진 곳 중, 계단과 꼭대기 문간 둘레(가로 3칸 × 세로 5칸)가 모두 빈 바닥인 곳
+    (장애물과 안 겹치고 길도 안 막힘). 그런 곳이 없으면 가시벽 옆만 피해서 E 만 놓음"""
     global exit_pos
-    far, near = [], []
+    best, loose = [], []
     for r in range(1, ROWS - 1):
         for c in range(1, COLS - 1):
             if grid[r][c] != '.':
                 continue
-            if any(grid[r + dr][c + dc] == 'S' for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                continue
             x, y = tile_center(c, r)
             d = math.hypot(x - start[0], y - start[1])
-            (far if d >= min_d else near).append((c, r, d))
-    pool = far or sorted(near, key=lambda t: -t[2])[:5]      # 멀리 놓을 데가 없으면 가장 먼 곳 중에서
-    c, r, _ = random.choice(pool)
+            if 4 <= r <= ROWS - 3 and all(grid[r + dr][c + dc] == '.' for dr in range(-3, 2) for dc in (-1, 0, 1)):
+                best.append((c, r, d))
+            elif not any(grid[r + dr][c + dc] == 'S' for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                loose.append((c, r, d))
+    cand = best or loose
+    far = [t for t in cand if t[2] >= min_d]
+    c, r, _ = random.choice(far or sorted(cand, key=lambda t: -t[2])[:5])
     grid[r][c] = 'E'
+    if cand is best:
+        grid[r - 1][c] = 'U'                             # 계단 위쪽 두 칸은 지나갈 수 없음
+        grid[r - 2][c] = 'U'
     exit_pos = tile_center(c, r)
 
 

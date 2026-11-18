@@ -54,23 +54,24 @@ class Darkness:
         rad = server.light_radius() * (1 + 0.02 * math.sin(t * 9))       # 빛이 살짝 일렁임
         lights = ([(p.x, p.y + 20, rad)] + [o.light() for o in server.orbs] +
                   [(e.x, e.y + 10, game_settings.THIEF_LIGHT) for e in server.enemies if e.carry > 0])
-        if game_settings.PERSPECTIVE:
-            lights += camera.candle_lights(t)                             # 촛대 불빛        
         if game_settings.PERSPECTIVE:                                     # 원근 시점: 어둠은 화면 기준으로
+            lights += camera.candle_lights(t)                             # 촛대 불빛        
             draw_util.CAM = None
             draw_darkness(camera.screen_lights(lights), camera.squash())
             draw_util.CAM = camera
+            camera.candle_glows(t)                                        # 촛불 자리의 따뜻한 빛 번짐
+            camera.abyss_motes(t)                                         # 심연에서 떠오르는 보랏빛 알갱이
         else:
             draw_darkness(lights)
-        if game_settings.PERSPECTIVE:
-            camera.candle_glows(t)                                        # 촛불 자리의 따뜻한 빛 번짐 (어둠 위)
-            camera.abyss_motes(t)                                         # 벽 위 심연에서 떠오르는 보랏빛 알갱이
-        p.draw_aim()                                                      # 공격 범위 부채꼴
-        img_draw('glow_y', p.x, p.y + 20, rad * 2.2, rad * 2.2, 0.06)     # 빛이 닿는 곳의 따뜻한 기운
-        hx, hy = p.hand()
-        img_draw('glow_y', hx, hy, 40, 40, 0.7 + 0.15 * math.sin(t * 11))  # 손의 빛
-        img_draw('glow_w', hx, hy, 8, 8, 0.9)
-        if server.has_key:                                                # 열쇠를 들면: 머리 위 열쇠, 출구가 은은히 빛남
+        if server.ascend_t > 0:
+            p.draw_ascend()                                               # 출구 계단을 올라가는 모습
+        else:
+            p.draw_aim()                                                  # 공격 범위 부채꼴
+            img_draw('glow_y', p.x, p.y + 20, rad * 2.2, rad * 2.2, 0.06)     # 빛이 닿는 곳의 따뜻한 기운
+            hx, hy = p.hand()
+            img_draw('glow_y', hx, hy, 40, 40, 0.7 + 0.15 * math.sin(t * 11))  # 손의 빛
+            img_draw('glow_w', hx, hy, 8, 8, 0.9)
+        if server.has_key and server.ascend_t <= 0:                       # 열쇠를 들면: 머리 위 열쇠, 출구가 은은히 빛남
             img_draw('i_key', p.x, p.feet() + 82 + math.sin(t * 4) * 3, 22, 10)
             ex, ey = level.exit_pos
             img_draw('glow_y', ex, ey + 8, 90, 90, 0.2 + 0.15 * math.sin(t * 3))

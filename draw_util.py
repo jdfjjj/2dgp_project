@@ -6,6 +6,7 @@ import game_settings
 IMG = {}                 # 이름 → 이미지
 OFF = [0, 0]             # 화면 흔들림 오프셋
 CAM = None               # 원근 시점 카메라 (켜져 있으면 월드 좌표를 화면 좌표로 바꿔서 그림)
+LIFT = 0.0               # 원근 시점에서 바닥보다 이만큼(px) 위에 그림 (계단을 올라가는 주인공)
 
 COLORS = {'w': (240, 236, 250), 'y': (255, 215, 110), 'r': (255, 90, 110), 'g': (150, 142, 175),
           'o': (255, 160, 80), 'p': (220, 205, 245), 'l': (200, 170, 255), 'k': (24, 14, 40),
@@ -24,7 +25,7 @@ def img_draw(img, x, y, w, h, alpha=1.0, rad=0.0, flip=''):
     if isinstance(img, str):
         img = IMG[img]
     if CAM:                                       # 원근 시점: 월드 좌표 → 화면 좌표, 멀수록 작게
-        x, y, k = CAM.project(x, y)
+        x, y, k = CAM.project(x, y, LIFT)
         w, h = w * k, h * k
     if alpha < 0.999:
         if alpha <= 0.01:
@@ -90,7 +91,7 @@ def draw_str(s, x, y, size, align, layers, style):
     if font is None:
         return
     if CAM:                                       # 원근 시점: 글자 위치만 투영 (글자 크기는 그대로)
-        x, y, _ = CAM.project(x, y)
+        x, y, _ = CAM.project(x, y, LIFT)
     s = str(s)
     if align != 'left':
         tw = text_width(font, s, size)
