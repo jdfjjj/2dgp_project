@@ -36,6 +36,9 @@ PARTS = {                        # 이름: (원본 파일, 가로 칸, 세로 �
     'a_candle': ('props.png', 1, 1, PROP_PX, 'prop'),
 }
 FX_FILE = 'effects.png'          # 4 × 4 이펙트 (검은 배경, 빛을 더하는 방식으로 그림)
+STAIR_FILE = 'tiles_stairs.png'  # 출구 계단 4장 (왼위 위쪽 잠김, 오위 위쪽 열림, 왼아래 옆쪽 잠김, 오아래 옆쪽 열림), 분홍 배경
+STAIR_PX = (96, 150)             # 줄인 출구 계단 그림 너비 (위쪽, 옆쪽) (px)
+stairs_ok = False                # 출구 계단 그림을 불러왔는지
 SPIKE_FILE = 'tiles_spike.png'   # 바닥 가시 4장 (왼위 들어감 → 오위 → 왼아래 → 오아래 다 솟음), 흰 배경
 SPIKE_PX = 96                    # 줄인 바닥 가시 그림 너비 (px)
 spike_ok = False                 # 바닥 가시 그림을 불러왔는지 (없으면 도형 가시)
@@ -194,10 +197,60 @@ def _make_frames():
     return dsts
 
 
+def _cut_frames(src_file, prefix, groups):
+    """2×2 그림을 칸별로 손질: 배경 지우기, 묶음마다 같은 영역으로 잘라서 같은 너비로 줄이기.
+    groups: [([(가로 칸, 세로 칸), ...], 너비 px), ...] → prefix0, prefix1, ... 순서의 경로 목록"""
+    src = os.path.join(sheet.IMG_DIR, src_file)
+    count = sum(len(cells) for cells, _ in groups)
+    dsts = [os.path.join(game_settings.GEN_DIR, '%s%d_v%d.png' % (prefix, i, ART_VER)) for i in range(count)]
+    if all(os.path.exists(d) and os.path.getmtime(d) >= os.path.getmtime(src) for d in dsts):
+        return dsts
+    got = sheet._surface_bytes(src)
+    if not got:
+        return None
+    print('AI 그림 손질하는 중... %s (처음 한 번만)' % src_file)
+    w, h, px = got
+    cw, ch = w // 2, h // 2
+    i = 0
+    for cells, ow in groups:
+        masks = [_flood(w, px, c * cw, r * ch, cw, ch) for c, r in cells]
+        left, top, right, bottom = cw, ch, -1, -1              # 묶음 안의 그림을 모두 감싸는 영역
+        for bg in masks:
+            for y in range(0, ch, 2):
+                row = y * cw
+                for x in range(0, cw, 2):
+                    if not bg[row + x]:
+                        left, right = min(left, x), max(right, x)
+                        top, bottom = min(top, y), max(bottom, y)
+        bw, bh = right - left + 1, bottom - top + 1
+        oh = max(1, round(ow * bh / bw))
+        for (c, r), bg in zip(cells, masks):
+            x0, y0 = c * cw, r * ch
+            out = bytearray(ow * oh * 4)
+            for ty in range(oh):
+                for tx in range(ow):
+                    rs = gs = bs = n = 0
+                    for sy in (0.2, 0.5, 0.8):
+                        yy = top + min(bh - 1, int((ty + sy) * bh / oh))
+                        for sx in (0.2, 0.5, 0.8):
+                            xx = left + min(bw - 1, int((tx + sx) * bw / ow))
+                            if bg[yy * cw + xx]:
+                                continue
+                            k = ((y0 + yy) * w + x0 + xx) * 4
+                            rs, gs, bs, n = rs + px[k], gs + px[k + 1], bs + px[k + 2], n + 1
+                    if n >= 5:
+                        o = (ty * ow + tx) * 4
+                        out[o:o + 4] = bytes((rs // n, gs // n, bs // n, 255))
+            resources.write_png(dsts[i], ow, oh,
+                                lambda x, y, out=out, ow=ow: out[(y * ow + x) * 4:(y * ow + x) * 4 + 4])
+            i += 1
+    return dsts
+
+
 def load():
     """AI 그림을 손질해서 불러옴 (캔버스를 연 뒤에). 원본이 하나라도 없으면 ok = False.
-    바닥 가시 그림(tiles_spike.png)은 있으면 따로 불러옴 (spike_ok)"""
-    global ok, fx, spike_ok
+    바닥 가시(tiles_spike.png), 출구 계단(tiles_stairs.png)은 있으면 따로 불러옴"""
+    global ok, fx, spike_ok, stairs_ok
     files = {p[0] for p in PARTS.values()} | {FX_FILE}
     missing = sorted(f for f in files if not os.path.exists(os.path.join(sheet.IMG_DIR, f)))
     if missing:
@@ -217,6 +270,13 @@ def load():
             for i, path in enumerate(spikes):
                 draw_util.IMG['a_spike%d' % i] = load_image(path)
             spike_ok = True
+    if os.path.exists(os.path.join(sheet.IMG_DIR, STAIR_FILE)):
+        stairs = _cut_frames(STAIR_FILE, 'a_stair',
+                             [([(0, 0), (1, 0)], STAIR_PX[0]), ([(0, 1), (1, 1)], STAIR_PX[1])])
+        if stairs:
+            for i, path in enumerate(stairs):
+                draw_util.IMG['a_stair%d' % i] = load_image(path)
+            stairs_ok = True
     draw_util.set_smooth(True)                                   # 이펙트는 부드럽게 늘림
     fx = load_image(os.path.join(sheet.IMG_DIR, FX_FILE))
     draw_util.set_smooth(False)

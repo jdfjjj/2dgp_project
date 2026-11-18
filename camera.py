@@ -39,7 +39,12 @@ ARCH_W, ARCH_H, ARCH_D = 1.7, 2.3, 0.5          # 출구 아치 크기 (타일):
 PILLAR = 0.32                                   # 출구 기둥 굵기 (타일)
 STEPS, STEP_D, STEP_H = 4, 0.22, 0.14           # 출구 계단 수, 한 칸의 깊이·높이 (타일)
 IRON = (58, 58, 74)                             # 잠긴 출구 쇠창살 색
+IRON_LIT = (128, 126, 150)                      # 쇠창살 밝은 부분 (창끝, 받침 윗면)
+GATE_H = 1.0                                    # 옆 출구 쇠창살 높이 (타일)
 STAIR_STEPS = 9                                 # 출구 계단 칸 수 (계단 세 칸에 나눠서)
+STAIR_TOP_W, STAIR_SIDE_W = 1.7, 3.2            # 출구 계단 그림 너비 (타일): 위쪽 가장자리, 옆 가장자리
+STAIR_SHADE = 0.6                               # 출구 계단 밝기: 0.6 = 벽 윗면과 같게, 1.0 = 바닥과 같게 (층 테마 색·보랏빛 조명도 같이 입힘)
+STAIR_SIDE_Z = 0.55                             # 옆 계단 그림 바닥을 담 틈 칸의 어디에 맞출지 (0 = 위쪽 끝, 1 = 아래쪽 끝)
 TRIM_LOCK, TRIM_OPEN, TRIM_W = (190, 150, 255), (255, 215, 120), 0.07   # 출구 테두리 색 (잠김, 열림), 두께 (타일)
 WOOD, BAND, LID = (122, 86, 64), (72, 68, 84), (138, 100, 74)   # 나무통 색: 몸통, 쇠테, 뚜껑
 BARREL_LID = 0.25                               # AI 나무통 그림에서 위쪽 뚜껑 부분 비율 (몸통에는 그 아래만 감쌈)
@@ -520,7 +525,7 @@ def draw_stairs(c, r):
     if part == 2:                                               # 꼭대기 뒤 돌 문간 + 어두운 입구 (계단보다 먼저)
         top = game_settings.EXIT_STAIR_H
         gate = Batch()
-        box3(gate, c - 0.2, c + 1.2, r - 0.35, r, 0, top + 1.0)
+        box3(gate, c - 1.0, c + 2.0, r - 0.5, r, 0, top + 0.9)        # 가로 3칸짜리 높은 돌벽에 입구가 뚫린 모양
         gate.draw(face_tex)
         dark = Batch()
         dark.quad([(c + 0.12, r, top + 0.85), (c + 0.88, r, top + 0.85), (c + 0.88, r, top), (c + 0.12, r, top)],
@@ -541,6 +546,47 @@ def draw_stairs(c, r):
             bars.quad([(x1, z, hh + 0.04), (x2, z, hh + 0.04), (x2, z, hh - 0.04), (x1, z, hh - 0.04)],
                       UV, [IRON] * 4)
         bars.draw()
+
+
+def draw_exit_sprite(c, r):
+    """출구 계단 (AI 그림): 탑 바깥 심연 위로 올라가는 계단. 층 테마 색·보랏빛 조명을 STAIR_SHADE 밝기로 입힘
+    - 위쪽: 담이 뚫린 칸(E)에서 화면 위로 (잠기면 그림 속 쇠창살)
+    - 옆쪽: 담 바로 안쪽 칸(E) 옆, 담 바깥에서 시작해 바깥쪽으로 (늘 열린 그림, 오른쪽은 좌우로 뒤집음)"""
+    if not art.stairs_ok:
+        return
+    d = level.exit_dir
+    if d == 'top':
+        img = IMG['a_stair%d' % (1 if server.has_key else 0)]
+        w = STAIR_TOP_W * TILE
+        mid, base_z, flip = c + 0.5, r + 1, ''                  # 그림 바닥을 담 틈 칸의 아래쪽 끝에
+    else:
+        img = IMG['a_stair3']                                   # 옆 계단은 늘 열린 그림
+        w = STAIR_SIDE_W * TILE
+        mid = (c - 1 - STAIR_SIDE_W / 2) if d == 'left' else (c + 2 + STAIR_SIDE_W / 2)   # 계단 아래 끝이 담 바깥면에
+        base_z, flip = r + STAIR_SIDE_Z, ('' if d == 'left' else 'h')
+    h = w * img.h / img.w
+    sx, sy, k = project(mid * TILE, HUD_Y - base_z * TILE)
+    t = TINTS[level.theme % len(TINTS)] if art.ok and AI_TILES else (1.0, 1.0, 1.0)
+    sdl2.SDL_SetTextureColorMod(img.texture, *(int(255 * STAIR_SHADE * a * b) for a, b in zip(AMBIENT, t)))
+    img.composite_draw(0, flip, sx + OFF[0], sy + h * k / 2 + OFF[1], w * k, h * k)
+    sdl2.SDL_SetTextureColorMod(img.texture, 255, 255, 255)
+
+
+def draw_side_gate(x, r):
+    """옆 출구의 쇠창살: 담 틈 칸(r)을 담 줄 방향(위아래)으로 막는 창살. 세로 창살 6개 + 창끝 + 가로 받침 두 줄 (먼 쪽부터)"""
+    b = Batch()
+    n = 6
+    for i in range(n):                                          # 세로 창살 (위쪽 = 먼 쪽부터)
+        z = r + 0.08 + 0.84 * i / (n - 1)
+        b.quad([(x - 0.03, z, GATE_H), (x + 0.03, z, GATE_H), (x + 0.03, z, 0), (x - 0.03, z, 0)], UV, [IRON] * 4)
+        b.poly([(x - 0.05, z, GATE_H), (x + 0.05, z, GATE_H), (x, z, GATE_H + 0.14)],
+               NO_UV, [IRON, IRON, IRON_LIT], (0, 1, 2))      # 창끝
+    for hh in (GATE_H * 0.3, GATE_H * 0.75):                    # 가로 받침: 옆면 + 윗면
+        b.quad([(x, r + 0.05, hh + 0.05), (x, r + 0.95, hh + 0.05), (x, r + 0.95, hh - 0.05), (x, r + 0.05, hh - 0.05)],
+               UV, [IRON] * 4)
+        b.quad([(x - 0.04, r + 0.05, hh + 0.05), (x + 0.04, r + 0.05, hh + 0.05),
+                (x + 0.04, r + 0.95, hh + 0.05), (x - 0.04, r + 0.95, hh + 0.05)], UV, [IRON_LIT] * 4)
+    b.draw()
 
 
 def draw_barrel(bx, bz, rad, h, n=10):
@@ -656,8 +702,8 @@ class WallRow:
                 else:
                     img_draw('shadow', x, y - 6, 34 * s, 10 * s, 0.8)
                     draw_barrel(c + 0.5, r + 0.5, 0.38 * s, 0.95 * s)
-            elif ch in 'EU':
-                draw_stairs(c, r)                                  # 출구 계단 (줄마다 한 칸씩)
+            elif ch == 'E':
+                draw_exit_sprite(c, r)                             # 가장자리 담 틈에서 바깥으로 올라가는 계단
             elif ch == '^' and not art.spike_ok:
                 k = spike_rise(c, r)
                 if k > 0:

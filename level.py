@@ -17,6 +17,7 @@ start = (0, 0)                           # 시작 위치 (화면 좌표)
 flow = {}                                # 칸 → 주인공까지 걸음 수 (길 찾기)
 flow_from = None                         # 마지막으로 길 찾기를 계산한 주인공 칸
 exit_pos = (0, 0)                        # 출구 위치 (화면 좌표)
+exit_dir = 'top'                         # 출구 계단이 올라가는 쪽: 'top'(위쪽 가장자리), 'left', 'right'
 
 
 def tile_center(c, r):
@@ -49,28 +50,26 @@ def random_spots(n, avoid, min_d):
 
 
 def place_exit(min_d):
-    """출구(위층 계단): 계단 맨 아래 칸 E 와 그 위쪽 두 칸 U(지나갈 수 없음).
-    시작 위치에서 min_d 이상 떨어진 곳 중, 계단과 꼭대기 문간 둘레(가로 3칸 × 세로 5칸)가 모두 빈 바닥인 곳
-    (장애물과 안 겹치고 길도 안 막힘). 그런 곳이 없으면 가시벽 옆만 피해서 E 만 놓음"""
-    global exit_pos
-    best, loose = [], []
-    for r in range(1, ROWS - 1):
-        for c in range(1, COLS - 1):
-            if grid[r][c] != '.':
-                continue
-            x, y = tile_center(c, r)
-            d = math.hypot(x - start[0], y - start[1])
-            if 4 <= r <= ROWS - 3 and all(grid[r + dr][c + dc] == '.' for dr in range(-3, 2) for dc in (-1, 0, 1)):
-                best.append((c, r, d))
-            elif not any(grid[r + dr][c + dc] == 'S' for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                loose.append((c, r, d))
-    cand = best or loose
-    far = [t for t in cand if t[2] >= min_d]
-    c, r, _ = random.choice(far or sorted(cand, key=lambda t: -t[2])[:5])
+    """출구(바깥 계단). 시작 위치에서 min_d 이상 떨어진 곳 중에서 고름
+    - 위쪽 가장자리: 담 한 칸을 뚫어서 E (그 너머로 계단, 잠기면 그림 속 쇠창살)
+    - 왼쪽·오른쪽 가장자리: 담은 그대로 두고, 담 바로 안쪽 바닥 칸이 E (담 바깥에서 계단이 시작, 가시벽 구간은 피함)"""
+    global exit_pos, exit_dir
+    cand = []
+    for c in range(2, COLS - 2):                                  # 위쪽 가장자리
+        if grid[0][c] == '#' and grid[1][c] == '.':
+            cand.append((c, 0, 'top'))
+    for r in range(2, ROWS - 2):                                  # 왼쪽, 오른쪽 가장자리
+        for edge, inner, d in ((0, 1, 'left'), (COLS - 1, COLS - 2, 'right')):
+            if (grid[r][edge] == '#' and grid[r][inner] == '.'
+                    and grid[r - 1][edge] != 'S' and grid[r + 1][edge] != 'S'):
+                cand.append((inner, r, d))
+
+    def dist(t):
+        x, y = tile_center(t[0], t[1])
+        return math.hypot(x - start[0], y - start[1])
+    far = [t for t in cand if dist(t) >= min_d]
+    c, r, exit_dir = random.choice(far or sorted(cand, key=lambda t: -dist(t))[:5])
     grid[r][c] = 'E'
-    if cand is best:
-        grid[r - 1][c] = 'U'                             # 계단 위쪽 두 칸은 지나갈 수 없음
-        grid[r - 2][c] = 'U'
     exit_pos = tile_center(c, r)
 
 
