@@ -64,6 +64,7 @@ class Darkness:
             draw_darkness(lights)
         if game_settings.PERSPECTIVE:
             camera.candle_glows(t)                                        # 촛불 자리의 따뜻한 빛 번짐 (어둠 위)
+            camera.abyss_motes(t)                                         # 벽 위 심연에서 떠오르는 보랏빛 알갱이
         p.draw_aim()                                                      # 공격 범위 부채꼴
         img_draw('glow_y', p.x, p.y + 20, rad * 2.2, rad * 2.2, 0.06)     # 빛이 닿는 곳의 따뜻한 기운
         hx, hy = p.hand()

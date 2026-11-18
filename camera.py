@@ -46,7 +46,10 @@ AI_TILES = True                                 # True면 바닥·벽도 AI 그�
 TINTS = [(1.0, 1.0, 1.0), (0.75, 1.0, 0.82), (1.0, 0.74, 0.68),
          (0.74, 0.86, 1.0), (0.82, 0.66, 0.96)]  # 층 테마마다 AI 그림을 물들이는 색 (보라, 이끼, 불씨, 얼음, 심연)
 AMBIENT = (0.92, 0.8, 1.0)                      # 게임 전체에 깔리는 은은한 보랏빛 조명 (AI 바닥·벽·구덩이·출구 돌에 곱함)
-DECOR_SKULL, DECOR_CANDLE = 23, 13              # 해골 더미, 촛대가 놓이는 드문 정도 (클수록 드묾)
+DECOR_SKULL, DECOR_CANDLE = 23, 9999            # 해골 더미, 촛대가 놓이는 드문 정도 (클수록 드묾, 촛대는 안 씀)
+ABYSS_DARK, ABYSS_LIT = (8, 4, 16), (46, 22, 80)       # 벽 윗면 심연 색: 가장 어두울 때, 일렁여 밝을 때
+ABYSS_EDGE, ABYSS_EDGE_W = (110, 70, 180), 0.035       # 심연 가장자리의 가는 보랏빛 선 색, 두께 (타일)
+MOTE_EVERY, MOTE_RISE, MOTE_A = 4, 1.2, 0.35           # 빛 알갱이가 나오는 벽 칸 간격, 떠오르는 높이 (타일), 밝기
 CANDLE_LIGHT = 72                               # 촛불이 밝히는 반경 (px)
 SKULL_S = 1.3                                   # 해골 더미 크기 (타일)
 CANDLE_W, CANDLE_H = 22, 46                     # 촛대 크기 (px)
@@ -135,6 +138,33 @@ def wall_tex(c, r, part):
         return 'a_spikewall'
     v = (c * 7 + r * 13) % 2
     return ('a_wtop%d' if part == 'top' else 'a_wfront%d') % v
+
+
+def abyss_col(x, z):
+    """벽 윗면 한 점의 심연 색: 시간에 따라 보랏빛이 천천히 일렁임"""
+    k = 0.5 + 0.5 * math.sin(level.clock * 1.3 + x * 0.9 + z * 1.7)
+    k *= k
+    return tuple(a + (b - a) * k for a, b in zip(ABYSS_DARK, ABYSS_LIT))
+
+
+def abyss_motes(t):
+    """벽 윗면 심연에서 작은 보랏빛 알갱이가 천천히 떠올랐다 사라짐 (어둠 위에서 부름: 어두운 곳에서도 희미하게 보임)"""
+    glow, dot = IMG['glow_l'], IMG['px_lav']
+    for r in range(max(-PAD, int(cz) - 16), min(ROWS + PAD, int(cz) + 8)):
+        for c in range(max(-PAD, int(cx) - 14), min(COLS + PAD, int(cx) + 15)):
+            if (c * 7 + r * 3) % MOTE_EVERY or not solid(c, r):
+                continue
+            p = (t * 0.35 + ((c * 13 + r * 29) % 17) / 17) % 1.0      # 0 → 1 로 떠오름
+            x = c + 0.5 + 0.25 * math.sin(t * 0.8 + c)
+            sx, sy, ppt = project_tile(x, r + 0.5, wall_height(c, r) + p * MOTE_RISE)
+            a = math.sin(p * math.pi) * MOTE_A
+            s = ppt / TILE
+            glow.opacify(a * 0.6)
+            glow.draw(sx + OFF[0], sy + OFF[1], 14 * s, 14 * s)
+            dot.opacify(a * 1.6 if a < 0.6 else 1.0)
+            dot.draw(sx + OFF[0], sy + OFF[1], 2 * s, 2 * s)
+    glow.opacify(1.0)
+    dot.opacify(1.0)
 
 
 class Batch:
@@ -482,7 +512,8 @@ class WallRow:
     def draw(self):
         r = self.r
         cols = sorted((c for c in range(-PAD, COLS + PAD) if solid(c, r)), key=lambda c: -abs(c + 0.5 - cx))
-        faces, tops, steel = Group(), Group(), Batch()             # 앞·옆면, 윗면, 가시·테두리를 각각 모아서 그림
+        faces, abyss, steel = Group(), Batch(), Batch()            # 앞·옆면(돌), 윗면(심연), 선·가시(색만)
+        e = ABYSS_EDGE_W
         for c in cols:                                             # 화면 가운데에서 먼 벽부터
             h = wall_height(c, r)
             left = wall_height(c - 1, r) if solid(c - 1, r) else 0.0     # 옆·앞 칸이 낮으면 그 차이만큼 면을 그림
@@ -494,18 +525,25 @@ class WallRow:
             if c + 1 < cx and right < h:                           # 오른쪽 옆면 (카메라보다 왼쪽 벽)
                 face.quad([(c + 1, r + 1, h), (c + 1, r, h), (c + 1, r, right), (c + 1, r + 1, right)],
                           UV, WALL_SIDE)
-            if front < h:                                          # 앞면 + 윗면 앞쪽 가장자리의 밝은 테두리
+            if front < h:                                          # 앞면
                 face.quad([(c, r + 1, h), (c + 1, r + 1, h), (c + 1, r + 1, front), (c, r + 1, front)],
                           UV, WALL_FRONT)
-                steel.quad([(c, r + 1 - RIM_W, h), (c + 1, r + 1 - RIM_W, h), (c + 1, r + 1, h), (c, r + 1, h)],
-                           UV, [RIM] * 4)
-            tops.get(wall_tex(c, r, 'top')).quad([(c, r, h), (c + 1, r, h), (c + 1, r + 1, h), (c, r + 1, h)],
-                                                 UV, WALL_TOP)
+            top = [(c, r, h), (c + 1, r, h), (c + 1, r + 1, h), (c, r + 1, h)]
+            abyss.quad(top, UV, [abyss_col(x, z) for x, z, _ in top])   # 윗면: 일렁이는 심연
+            edge = [ABYSS_EDGE] * 4                                # 심연 가장자리: 열린 쪽에만 가는 선
+            if not solid(c, r + 1):
+                steel.quad([(c, r + 1 - e, h), (c + 1, r + 1 - e, h), (c + 1, r + 1, h), (c, r + 1, h)], UV, edge)
+            if not solid(c, r - 1):
+                steel.quad([(c, r, h), (c + 1, r, h), (c + 1, r + e, h), (c, r + e, h)], UV, edge)
+            if not solid(c - 1, r):
+                steel.quad([(c, r, h), (c + e, r, h), (c + e, r + 1, h), (c, r + 1, h)], UV, edge)
+            if not solid(c + 1, r):
+                steel.quad([(c + 1 - e, r, h), (c + 1, r, h), (c + 1, r + 1, h), (c + 1 - e, r + 1, h)], UV, edge)
             if cell(c, r) == 'S':
                 face_spikes(steel, c, r, h)
         faces.draw()
-        tops.draw()
-        steel.draw()                                               # 테두리, 옆으로 튀어나온 가시 (색만)
+        abyss.draw()
+        steel.draw()                                               # 심연 가장자리 선, 옆으로 튀어나온 가시
         if not 0 <= r < ROWS:
             return
         candles = decor()[1] if art.ok else []
@@ -527,7 +565,7 @@ class WallRow:
                 if k > 0:
                     self.draw_up_spikes(c, k)                      # 구멍에서 솟은 입체 가시 2 × 2
             elif (c, r) in candles:
-                stand('a_candle', x, y + 6, CANDLE_W, CANDLE_H)    # 벽 앞 촛대
+                stand('a_candle', x, y + 6, CANDLE_W, CANDLE_H)    # 벽 앞 촛대 (지금은 안 씀)
 
     def draw_spikes(self, c, n, span, w, h):
         """바닥 칸 위에 가시를 n × n 개 세워서 그림 (먼 줄부터). span = 가시가 퍼진 너비(px)"""
