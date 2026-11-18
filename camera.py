@@ -30,6 +30,8 @@ UV = [(E, E), (1 - E, E), (1 - E, 1 - E), (E, 1 - E)]
 NO_UV = [(0, 0), (0, 0), (0, 0)]                # 그림 없이 색만 칠하는 삼각형
 PAD = 4                                         # 맵 바깥에 둘러 그릴 바위 두께 (칸): 가장자리에서도 빈 화면이 안 보이게
 CUT_H = 0.35                                    # 맵 맨 아래 가장자리 벽 높이 (카메라 쪽이라 낮게)
+CLIFF = 2.5                                     # 탑 바깥 심연의 깊이 (타일): 맵 바깥은 바닥보다 이만큼 아래
+PARAPET = 0.4                                   # 맵 가장자리 낮은 돌 담 높이 (타일)
 PIT_D = 1.3                                     # 구덩이 깊이 (타일)
 SPIKE_L, SPIKE_S = 0.32, 0.09                   # 가시벽 가시의 길이, 밑동 반지름 (타일)
 STEEL_TIP, STEEL_LIT, STEEL_DARK = (235, 238, 250), (175, 180, 200), (95, 98, 120)   # 가시 색
@@ -124,9 +126,30 @@ def solid(c, r):
     return cell(c, r) in '#S'
 
 
-def wall_height(c, r):
-    """벽 높이 (타일): 모든 벽이 같은 높이 (맨 아래 가장자리 벽도 같아서 모서리에 턱이 없음)"""
+def is_void(c, r):
+    """맵 바깥인지 (탑 바깥 심연)"""
+    return not (0 <= c < COLS and 0 <= r < ROWS)
+
+
+def is_rim(c, r):
+    """맵 맨 가장자리 칸인지 (낮은 돌 담)"""
+    return c == 0 or r == 0 or c == COLS - 1 or r == ROWS - 1
+
+
+def ground(c, r):
+    """칸 윗면의 높이 (타일): 탑 바깥 심연은 -CLIFF, 가장자리 담은 PARAPET, 안쪽 벽은 VIEW_WALL_H, 나머지 바닥은 0"""
+    if is_void(c, r):
+        return -CLIFF
+    if level.grid[r][c] not in '#S':
+        return 0.0
+    if is_rim(c, r):
+        return PARAPET
     return game_settings.VIEW_WALL_H
+
+
+def wall_height(c, r):
+    """벽 높이 (타일): ground 와 같음 (가장자리 담은 낮고, 안쪽 벽은 높음)"""
+    return ground(c, r)
 
 
 def wall_tex(c, r, part):
@@ -155,7 +178,7 @@ def abyss_motes(t):
                 continue
             p = (t * 0.35 + ((c * 13 + r * 29) % 17) / 17) % 1.0      # 0 → 1 로 떠오름
             x = c + 0.5 + 0.25 * math.sin(t * 0.8 + c)
-            sx, sy, ppt = project_tile(x, r + 0.5, wall_height(c, r) + p * MOTE_RISE)
+            sx, sy, ppt = project_tile(x, r + 0.5, ground(c, r) + p * MOTE_RISE)
             a = math.sin(p * math.pi) * MOTE_A
             s = ppt / TILE
             glow.opacify(a * 0.6)
@@ -386,9 +409,23 @@ def draw_pits():
     walls.draw('a_pitrim' if art.ok else 't_wall%d' % level.theme)
 
 
+def draw_void():
+    """탑 바깥 심연: 맵 둘레 PAD 칸을 바닥보다 CLIFF 만큼 아래에 일렁이는 어둠으로 깔기 (바닥보다 먼저 그림)"""
+    b = Batch()
+    d = -CLIFF
+    for r in range(-PAD, ROWS + PAD):
+        for c in range(-PAD, COLS + PAD):
+            if not is_void(c, r):
+                continue
+            q = [(c, r, d), (c + 1, r, d), (c + 1, r + 1, d), (c, r + 1, d)]
+            b.quad(q, UV, [abyss_col(x, z) for x, z, _ in q])
+    b.draw()
+
+
 def draw_floor():
     """바닥: 구덩이를 먼저 그리고, 칸마다 사각형 하나 (같은 그림끼리 묶어서 그림).
     바닥 가시는 AI 가시 그림이 있으면 판 그림을, 없으면 가시 구멍 4개(색만)를 그림. 해골 더미는 바닥에 눕혀서 깔기"""
+    draw_void()
     draw_pits()
     floors, holes = Group(), Batch()
     for r in range(ROWS):
@@ -528,43 +565,48 @@ class WallRow:
 
     def draw(self):
         r = self.r
-        cols = sorted((c for c in range(-PAD, COLS + PAD) if solid(c, r)), key=lambda c: -abs(c + 0.5 - cx))
-        faces, abyss, steel = Group(), Batch(), Batch()            # 앞·옆면(돌), 윗면(심연), 선·가시(색만)
+        if not 0 <= r < ROWS:
+            return
+        cols = sorted((c for c in range(COLS) if solid(c, r)), key=lambda c: -abs(c + 0.5 - cx))
+        faces, tops, abyss, steel = Group(), Group(), Batch(), Batch()   # 앞·옆면(돌), 담 윗면(돌), 벽 윗면(심연), 선·가시
         e = ABYSS_EDGE_W
         for c in cols:                                             # 화면 가운데에서 먼 벽부터
-            h = wall_height(c, r)
-            left = wall_height(c - 1, r) if solid(c - 1, r) else 0.0     # 옆·앞 칸이 낮으면 그 차이만큼 면을 그림
-            right = wall_height(c + 1, r) if solid(c + 1, r) else 0.0
-            front = wall_height(c, r + 1) if solid(c, r + 1) else 0.0
+            h = ground(c, r)
+            left, right, front = ground(c - 1, r), ground(c + 1, r), ground(c, r + 1)   # 옆·앞 칸이 낮으면 그 차이만큼 면
             face = faces.get(wall_tex(c, r, 'face'))
+
+            def shade(low, s):                                     # 바닥 아래(절벽)로 내려가는 면은 아래로 갈수록 어둡게
+                return s if low >= 0 else [s, s, 0.08, 0.08]
             if c > cx and left < h:                                # 왼쪽 옆면 (카메라보다 오른쪽 벽)
-                face.quad([(c, r, h), (c, r + 1, h), (c, r + 1, left), (c, r, left)], UV, WALL_SIDE)
+                face.quad([(c, r, h), (c, r + 1, h), (c, r + 1, left), (c, r, left)], UV, shade(left, WALL_SIDE))
             if c + 1 < cx and right < h:                           # 오른쪽 옆면 (카메라보다 왼쪽 벽)
                 face.quad([(c + 1, r + 1, h), (c + 1, r, h), (c + 1, r, right), (c + 1, r + 1, right)],
-                          UV, WALL_SIDE)
-            if front < h:                                          # 앞면
+                          UV, shade(right, WALL_SIDE))
+            if front < h:                                          # 앞면 (아래쪽 담은 바깥 심연까지 절벽으로)
                 face.quad([(c, r + 1, h), (c + 1, r + 1, h), (c + 1, r + 1, front), (c, r + 1, front)],
-                          UV, WALL_FRONT)
+                          UV, shade(front, WALL_FRONT))
             top = [(c, r, h), (c + 1, r, h), (c + 1, r + 1, h), (c, r + 1, h)]
-            abyss.quad(top, UV, [abyss_col(x, z) for x, z, _ in top])   # 윗면: 일렁이는 심연
-            edge = [ABYSS_EDGE] * 4                                # 심연 가장자리: 열린 쪽에만 가는 선
-            if not solid(c, r + 1):
-                steel.quad([(c, r + 1 - e, h), (c + 1, r + 1 - e, h), (c + 1, r + 1, h), (c, r + 1, h)], UV, edge)
-            if not solid(c, r - 1):
-                steel.quad([(c, r, h), (c + 1, r, h), (c + 1, r + e, h), (c, r + e, h)], UV, edge)
-            if not solid(c - 1, r):
-                steel.quad([(c, r, h), (c + e, r, h), (c + e, r + 1, h), (c, r + 1, h)], UV, edge)
-            if not solid(c + 1, r):
-                steel.quad([(c + 1 - e, r, h), (c + 1, r, h), (c + 1, r + 1, h), (c + 1 - e, r + 1, h)], UV, edge)
+            if is_rim(c, r):                                       # 가장자리 낮은 담: 돌 윗면
+                tops.get(wall_tex(c, r, 'top')).quad(top, UV, WALL_TOP)
+            else:                                                  # 안쪽 벽: 일렁이는 심연 윗면 + 가장자리 보랏빛 선
+                abyss.quad(top, UV, [abyss_col(x, z) for x, z, _ in top])
+                edge = [ABYSS_EDGE] * 4
+                if front < h:
+                    steel.quad([(c, r + 1 - e, h), (c + 1, r + 1 - e, h), (c + 1, r + 1, h), (c, r + 1, h)], UV, edge)
+                if ground(c, r - 1) < h:
+                    steel.quad([(c, r, h), (c + 1, r, h), (c + 1, r + e, h), (c, r + e, h)], UV, edge)
+                if left < h:
+                    steel.quad([(c, r, h), (c + e, r, h), (c + e, r + 1, h), (c, r + 1, h)], UV, edge)
+                if right < h:
+                    steel.quad([(c + 1 - e, r, h), (c + 1, r, h), (c + 1, r + 1, h), (c + 1 - e, r + 1, h)], UV, edge)
             if cell(c, r) == 'S':
                 face_spikes(steel, c, r, h)
         faces.draw()
+        tops.draw()
         abyss.draw()
         steel.draw()                                               # 심연 가장자리 선, 옆으로 튀어나온 가시
-        if not 0 <= r < ROWS:
-            return
         candles = decor()[1] if art.ok else []
-        for c in range(COLS):                                      # 나무통·기둥, 출구, 올라온 바닥 가시, 촛대
+        for c in range(COLS):                                      # 나무통·기둥, 출구, 바닥 가시(도형), 촛대
             ch = level.grid[r][c]
             x, y = level.tile_center(c, r)
             if ch == 'B':

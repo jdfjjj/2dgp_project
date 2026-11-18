@@ -75,7 +75,7 @@ PERSPECTIVE = True               # True면 비스듬히 내려다보는 원근 �
 VIEW_TILT = 65                   # 내려다보는 각도 (도). 90이면 바로 위에서
 VIEW_DIST = 12.0                 # 카메라와 주인공 사이 거리 (타일). 작을수록 가까이 확대
 VIEW_FOV = 540.0                 # 화면 확대 정도 (주인공 근처 타일 한 칸 ≈ VIEW_FOV / VIEW_DIST px)
-VIEW_WALL_H = 1.0                # 벽 높이 (타일): 모든 벽이 같은 높이
+VIEW_WALL_H = 2.0                # 맵 안쪽 벽 높이 (타일). 가장자리 담은 camera.PARAPET
 
 
 # ─────────── 적 ───────────
