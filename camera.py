@@ -51,6 +51,9 @@ CANDLE_LIGHT = 72                               # 촛불이 밝히는 반경 (px
 SKULL_S = 1.3                                   # 해골 더미 크기 (타일)
 CANDLE_W, CANDLE_H = 22, 46                     # 촛대 크기 (px)
 SPIKE_W, SPIKE_H = 64, 52                       # 올라온 바닥 가시 그림 크기 (px): 칸(32px)보다 크게
+SPOTS = (0.25, 0.75)                            # 바닥 가시 칸 안의 가시 자리 (2 × 2)
+UP_S, UP_H, RISE = 0.13, 0.6, 0.1               # 바닥 가시 밑동 반지름, 높이 (타일), 솟고 내려가는 데 걸리는 시간 (초)
+HOLE, HOLE_COL = 0.1, (14, 10, 20)              # 가시 구멍 반지름 (타일), 색
 cx = cz = 0.0                                   # 카메라가 보는 곳 (타일 단위, z는 아래쪽 줄일수록 큼)
 _decor = (None, [], [])                         # (맵, 해골 자리, 촛대 자리): 층마다 한 번만 계산
 
@@ -237,6 +240,23 @@ def face_spikes(b, c, r, h):
                 spike(b, (c + 1, r + t, hh), (c + 1 + SPIKE_L, r + t, hh), (0, 1))
 
 
+def spike_rise(c, r):
+    """바닥 가시가 솟은 정도 0~1 (level.spikes_up 과 같은 주기). 올라올 때와 내려갈 때 RISE 초 동안 부드럽게"""
+    t = game_settings.SPIKE_TIME
+    p = (level.clock + ((c + r) % 2) * t) % (t * 2)
+    if p >= t:
+        return 0.0
+    return max(0.0, min(1.0, p / RISE, (t - p) / RISE))
+
+
+def up_spike(b, x, z, hgt):
+    """바닥에서 위로 솟은 가시 하나: 십자로 겹친 삼각형 두 장 (옆을 보는 날 먼저, 앞을 보는 날 나중)"""
+    s = UP_S
+    tip = (x, z, hgt)
+    b.poly([(x, z - s, 0), (x, z + s, 0), tip], NO_UV, [STEEL_DARK, STEEL_DARK, STEEL_TIP], (0, 1, 2))
+    b.poly([(x - s, z, 0), (x + s, z, 0), tip], NO_UV, [STEEL_DARK, STEEL_LIT, STEEL_TIP], (0, 1, 2))
+
+
 def decor():
     """해골 더미, 촛대 자리 (층마다 한 번만 계산). 촛대는 위쪽이 벽인 바닥에만, 시작 위치와 출구 근처는 비움"""
     global _decor
@@ -323,7 +343,7 @@ def draw_pits():
 
 def draw_floor():
     """바닥: 구덩이를 먼저 그리고, 칸마다 사각형 하나 (같은 그림끼리 묶어서 그림).
-    AI 그림이면 바닥 가시 칸에 구멍 그림을 덧입히고, 해골 더미를 바닥에 눕혀서 깔기"""
+    AI 바닥이면 바닥 가시 칸에 가시 구멍 4개(색만)를 찍고, 해골 더미를 바닥에 눕혀서 깔기"""
     draw_pits()
     floors, holes = Group(), Batch()
     for r in range(ROWS):
@@ -331,18 +351,23 @@ def draw_floor():
             name = floor_name(c, r)
             if not name:
                 continue
-            quad = [(c, r, 0), (c + 1, r, 0), (c + 1, r + 1, 0), (c, r + 1, 0)]
-            floors.get(name).quad(quad, floor_uv(c, r), 1.0)
+            floors.get(name).quad([(c, r, 0), (c + 1, r, 0), (c + 1, r + 1, 0), (c, r + 1, 0)],
+                                  floor_uv(c, r), 1.0)
             if art.ok and AI_TILES and level.grid[r][c] == '^':
-                holes.quad(quad, UV, 1.0)
+                for oz in SPOTS:
+                    for ox in SPOTS:
+                        x, z, k = c + ox, r + oz, HOLE
+                        holes.quad([(x - k, z - k, 0), (x + k, z - k, 0), (x + k, z + k, 0), (x - k, z + k, 0)],
+                                   UV, [HOLE_COL] * 4)
     floors.draw()
+    holes.draw()
     if not art.ok:
         return
-    holes.draw('a_holes')
     skulls = Batch()
     for c, r in decor()[0]:
-        skulls.quad([(c + 0.1, r + 0.1, 0), (c + 0.9, r + 0.1, 0), (c + 0.9, r + 0.9, 0), (c + 0.1, r + 0.9, 0)],
-                    UV, 0.9)
+        k = SKULL_S / 2
+        skulls.quad([(c + 0.5 - k, r + 0.5 - k, 0), (c + 0.5 + k, r + 0.5 - k, 0),
+                     (c + 0.5 + k, r + 0.5 + k, 0), (c + 0.5 - k, r + 0.5 + k, 0)], UV, 0.9)
     skulls.draw('a_skull')
 
 
@@ -497,11 +522,10 @@ class WallRow:
                     draw_barrel(c + 0.5, r + 0.5, 0.38 * s, 0.95 * s)
             elif ch == 'E':
                 draw_exit(c, r)
-            elif ch == '^' and level.spikes_up(c, r):
-                if art.ok:
-                    stand('a_spikes', x, y - 15, SPIKE_W, SPIKE_H)     # 구멍에서 솟은 가시 그림
-                else:
-                    self.draw_spikes(c, 2, 16, 8, 12)              # 구멍에서 가시 2 × 2
+            elif ch == '^':
+                k = spike_rise(c, r)
+                if k > 0:
+                    self.draw_up_spikes(c, k)                      # 구멍에서 솟은 입체 가시 2 × 2
             elif (c, r) in candles:
                 stand('a_candle', x, y + 6, CANDLE_W, CANDLE_H)    # 벽 앞 촛대
 
@@ -513,3 +537,11 @@ class WallRow:
                 ox = (i / (n - 1) - 0.5) * span
                 oy = (0.5 - j / (n - 1)) * span
                 stand('spike', x0 + ox, y0 + oy, w, h)
+
+    def draw_up_spikes(self, c, k):
+        """바닥 가시 칸에서 위로 솟은 입체 가시 2 × 2 (먼 줄부터). k: 솟은 정도 0~1"""
+        b = Batch()
+        for oz in SPOTS:
+            for ox in SPOTS:
+                up_spike(b, c + ox, self.r + oz, UP_H * k)
+        b.draw()
