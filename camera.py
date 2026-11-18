@@ -125,9 +125,7 @@ def solid(c, r):
 
 
 def wall_height(c, r):
-    """벽 높이 (타일). 맵 맨 아래 가장자리 벽과 그 바깥 바위는 항상 낮게 (카메라 쪽이라 주인공을 가리지 않게)"""
-    if r >= ROWS - 1:
-        return CUT_H
+    """벽 높이 (타일): 모든 벽이 같은 높이 (맨 아래 가장자리 벽도 같아서 모서리에 턱이 없음)"""
     return game_settings.VIEW_WALL_H
 
 
