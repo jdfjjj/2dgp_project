@@ -12,7 +12,7 @@ import resources
 import sheet
 import draw_util
 
-ART_VER = 3                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
+ART_VER = 4                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
 TILE_PX = 64                     # 줄인 타일 그림 한 칸 크기 (px)
 FLOOR_PX = 64                    # 바닥 그림 한 칸 크기 (게임 타일 2 × 2 를 덮음). 작을수록 무늬가 굵고 덜 어지러움
 PROP_PX = 64                     # 소품 그림 높이 (px)
@@ -109,16 +109,25 @@ def _make(name, src_file, col, row, size, kind):
     return dst
 
 
+EDGE_SKIP = 6                    # 칸 가장자리에서 무시할 두께 (px): 칸 사이 구분선이 그림으로 잡히지 않게
+
+
 def _is_bg(r, g, b, a):
-    """흰 배경인지 (거의 흰색이거나 투명)"""
-    return a <= 40 or min(r, g, b) > 225
+    """배경인지: 거의 투명하거나, 분홍(#FF00FF 근처)이거나, 거의 흰색"""
+    return a <= 40 or min(r, g, b) > 225 or (r > 150 and b > 150 and g < 120 and r - g > 70 and b - g > 70)
 
 
 def _flood(w, px, x0, y0, cw, ch):
-    """칸 가장자리에서 이어진 흰 배경만 찾음 (가시 안쪽의 흰 반짝임은 배경이 아님). 배경이면 1"""
+    """칸 가장자리에서 이어진 배경만 찾음 (가시 안쪽의 흰 반짝임은 배경이 아님). 배경이면 1.
+    칸 가장자리 EDGE_SKIP 픽셀(칸 사이 구분선)은 무조건 배경으로 봄"""
     bg = bytearray(cw * ch)
-    stack = [(x, 0) for x in range(cw)] + [(x, ch - 1) for x in range(cw)]
-    stack += [(0, y) for y in range(ch)] + [(cw - 1, y) for y in range(ch)]
+    m = EDGE_SKIP
+    for y in range(ch):
+        for x in range(cw):
+            if x < m or y < m or x >= cw - m or y >= ch - m:
+                bg[y * cw + x] = 1
+    stack = [(x, m) for x in range(m, cw - m)] + [(x, ch - m - 1) for x in range(m, cw - m)]
+    stack += [(m, y) for y in range(m, ch - m)] + [(cw - m - 1, y) for y in range(m, ch - m)]
     while stack:
         x, y = stack.pop()
         k = y * cw + x
