@@ -49,6 +49,7 @@ TINTS = [(1.0, 1.0, 1.0), (0.75, 1.0, 0.82), (1.0, 0.74, 0.68),
          (0.74, 0.86, 1.0), (0.82, 0.66, 0.96)]  # 층 테마마다 AI 그림을 물들이는 색 (보라, 이끼, 불씨, 얼음, 심연)
 AMBIENT = (0.92, 0.8, 1.0)                      # 게임 전체에 깔리는 은은한 보랏빛 조명 (AI 바닥·벽·구덩이·출구 돌에 곱함)
 DECOR_SKULL, DECOR_CANDLE = 23, 9999            # 해골 더미, 촛대가 놓이는 드문 정도 (클수록 드묾, 촛대는 안 씀)
+ABYSS_TOP = False                               # True면 맵 안 벽 윗면도 심연, False면 돌 (바깥 심연은 그대로)
 ABYSS_DARK, ABYSS_LIT = (8, 4, 16), (46, 22, 80)       # 벽 윗면 심연 색: 가장 어두울 때, 일렁여 밝을 때
 ABYSS_EDGE, ABYSS_EDGE_W = (110, 70, 180), 0.035       # 심연 가장자리의 가는 보랏빛 선 색, 두께 (타일)
 MOTE_EVERY, MOTE_RISE, MOTE_A = 4, 1.2, 0.35           # 빛 알갱이가 나오는 벽 칸 간격, 떠오르는 높이 (타일), 밝기
@@ -174,7 +175,7 @@ def abyss_motes(t):
     glow, dot = IMG['glow_l'], IMG['px_lav']
     for r in range(max(-PAD, int(cz) - 16), min(ROWS + PAD, int(cz) + 8)):
         for c in range(max(-PAD, int(cx) - 14), min(COLS + PAD, int(cx) + 15)):
-            if (c * 7 + r * 3) % MOTE_EVERY or not solid(c, r):
+            if (c * 7 + r * 3) % MOTE_EVERY or not (is_void(c, r) or (ABYSS_TOP and solid(c, r))):
                 continue
             p = (t * 0.35 + ((c * 13 + r * 29) % 17) / 17) % 1.0      # 0 → 1 로 떠오름
             x = c + 0.5 + 0.25 * math.sin(t * 0.8 + c)
@@ -586,7 +587,7 @@ class WallRow:
                 face.quad([(c, r + 1, h), (c + 1, r + 1, h), (c + 1, r + 1, front), (c, r + 1, front)],
                           UV, shade(front, WALL_FRONT))
             top = [(c, r, h), (c + 1, r, h), (c + 1, r + 1, h), (c, r + 1, h)]
-            if is_rim(c, r):                                       # 가장자리 낮은 담: 돌 윗면
+            if is_rim(c, r) or not ABYSS_TOP:                      # 돌 윗면 (가장자리 담, 그리고 ABYSS_TOP 이 꺼져 있으면 안쪽 벽도)
                 tops.get(wall_tex(c, r, 'top')).quad(top, UV, WALL_TOP)
             else:                                                  # 안쪽 벽: 일렁이는 심연 윗면 + 가장자리 보랏빛 선
                 abyss.quad(top, UV, [abyss_col(x, z) for x, z, _ in top])
