@@ -36,6 +36,9 @@ PARTS = {                        # 이름: (원본 파일, 가로 칸, 세로 �
     'a_candle': ('props.png', 1, 1, PROP_PX, 'prop'),
 }
 FX_FILE = 'effects.png'          # 4 × 4 이펙트 (검은 배경, 빛을 더하는 방식으로 그림)
+SPIKE_FILE = 'tiles_spike.png'   # 바닥 가시 4장 (왼위 들어감 → 오위 → 왼아래 → 오아래 다 솟음), 흰 배경
+SPIKE_PX = 96                    # 줄인 바닥 가시 그림 너비 (px)
+spike_ok = False                 # 바닥 가시 그림을 불러왔는지 (없으면 도형 가시)
 ok = False                       # AI 그림을 다 불러왔는지
 fx = None                        # 이펙트 그림
 
@@ -106,9 +109,86 @@ def _make(name, src_file, col, row, size, kind):
     return dst
 
 
+def _is_bg(r, g, b, a):
+    """흰 배경인지 (거의 흰색이거나 투명)"""
+    return a <= 40 or min(r, g, b) > 225
+
+
+def _flood(w, px, x0, y0, cw, ch):
+    """칸 가장자리에서 이어진 흰 배경만 찾음 (가시 안쪽의 흰 반짝임은 배경이 아님). 배경이면 1"""
+    bg = bytearray(cw * ch)
+    stack = [(x, 0) for x in range(cw)] + [(x, ch - 1) for x in range(cw)]
+    stack += [(0, y) for y in range(ch)] + [(cw - 1, y) for y in range(ch)]
+    while stack:
+        x, y = stack.pop()
+        k = y * cw + x
+        if bg[k]:
+            continue
+        i = ((y0 + y) * w + x0 + x) * 4
+        if not _is_bg(px[i], px[i + 1], px[i + 2], px[i + 3]):
+            continue
+        bg[k] = 1
+        if x > 0:
+            stack.append((x - 1, y))
+        if x < cw - 1:
+            stack.append((x + 1, y))
+        if y > 0:
+            stack.append((x, y - 1))
+        if y < ch - 1:
+            stack.append((x, y + 1))
+    return bg
+
+
+def _make_frames():
+    """바닥 가시 4장을 손질: 흰 배경 지우기, 4장 모두 같은 영역으로 잘라서(판이 같은 자리에 오게) 줄이기"""
+    src = os.path.join(sheet.IMG_DIR, SPIKE_FILE)
+    dsts = [os.path.join(game_settings.GEN_DIR, 'a_spike%d_v%d.png' % (i, ART_VER)) for i in range(4)]
+    if all(os.path.exists(d) and os.path.getmtime(d) >= os.path.getmtime(src) for d in dsts):
+        return dsts
+    got = sheet._surface_bytes(src)
+    if not got:
+        return None
+    print('AI 그림 손질하는 중... 바닥 가시 (처음 한 번만)')
+    w, h, px = got
+    cw, ch = w // 2, h // 2
+    cells = [(0, 0), (1, 0), (0, 1), (1, 1)]
+    masks = [_flood(w, px, c * cw, r * ch, cw, ch) for c, r in cells]
+    left, top, right, bottom = cw, ch, -1, -1                    # 4장을 모두 감싸는 영역
+    for bg in masks:
+        for y in range(0, ch, 2):
+            row = y * cw
+            for x in range(0, cw, 2):
+                if not bg[row + x]:
+                    left, right = min(left, x), max(right, x)
+                    top, bottom = min(top, y), max(bottom, y)
+    bw, bh = right - left + 1, bottom - top + 1
+    ow = SPIKE_PX
+    oh = max(1, round(ow * bh / bw))
+    for (c, r), bg, dst in zip(cells, masks, dsts):
+        x0, y0 = c * cw, r * ch
+        out = bytearray(ow * oh * 4)
+        for ty in range(oh):
+            for tx in range(ow):
+                rs = gs = bs = n = 0
+                for sy in (0.2, 0.5, 0.8):
+                    yy = top + min(bh - 1, int((ty + sy) * bh / oh))
+                    for sx in (0.2, 0.5, 0.8):
+                        xx = left + min(bw - 1, int((tx + sx) * bw / ow))
+                        if bg[yy * cw + xx]:
+                            continue
+                        i = ((y0 + yy) * w + x0 + xx) * 4
+                        rs, gs, bs, n = rs + px[i], gs + px[i + 1], bs + px[i + 2], n + 1
+                if n >= 5:
+                    o = (ty * ow + tx) * 4
+                    out[o:o + 4] = bytes((rs // n, gs // n, bs // n, 255))
+        resources.write_png(dst, ow, oh, lambda x, y, out=out: out[(y * ow + x) * 4:(y * ow + x) * 4 + 4])
+    return dsts
+
+
 def load():
-    """AI 그림을 손질해서 불러옴 (캔버스를 연 뒤에). 원본이 하나라도 없으면 ok = False"""
-    global ok, fx
+    """AI 그림을 손질해서 불러옴 (캔버스를 연 뒤에). 원본이 하나라도 없으면 ok = False.
+    바닥 가시 그림(tiles_spike.png)은 있으면 따로 불러옴 (spike_ok)"""
+    global ok, fx, spike_ok
     files = {p[0] for p in PARTS.values()} | {FX_FILE}
     missing = sorted(f for f in files if not os.path.exists(os.path.join(sheet.IMG_DIR, f)))
     if missing:
@@ -122,6 +202,12 @@ def load():
             print('[art] 그림 읽기 실패:', f)
             return
         draw_util.IMG[name] = load_image(path)
+    if os.path.exists(os.path.join(sheet.IMG_DIR, SPIKE_FILE)):
+        spikes = _make_frames()
+        if spikes:
+            for i, path in enumerate(spikes):
+                draw_util.IMG['a_spike%d' % i] = load_image(path)
+            spike_ok = True
     draw_util.set_smooth(True)                                   # 이펙트는 부드럽게 늘림
     fx = load_image(os.path.join(sheet.IMG_DIR, FX_FILE))
     draw_util.set_smooth(False)

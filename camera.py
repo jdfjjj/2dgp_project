@@ -55,7 +55,8 @@ SKULL_S = 1.3                                   # 해골 더미 크기 (타일)
 CANDLE_W, CANDLE_H = 22, 46                     # 촛대 크기 (px)
 SPIKE_W, SPIKE_H = 64, 52                       # 올라온 바닥 가시 그림 크기 (px): 칸(32px)보다 크게
 SPOTS = (0.25, 0.75)                            # 바닥 가시 칸 안의 가시 자리 (2 × 2)
-UP_S, UP_H, RISE = 0.13, 0.6, 0.1               # 바닥 가시 밑동 반지름, 높이 (타일), 솟고 내려가는 데 걸리는 시간 (초)
+UP_S, UP_H, RISE = 0.13, 0.6, 0.25              # 바닥 가시 밑동 반지름, 높이 (타일), 솟고 내려가는 데 걸리는 시간 (초)
+PLATE_W, PLATE_STRETCH = 1.15, 1.25             # AI 바닥 가시 판 너비 (타일), 세로로 늘리는 비율 (카메라 각도에 맞춤)
 HOLE, HOLE_COL = 0.1, (14, 10, 20)              # 가시 구멍 반지름 (타일), 색
 cx = cz = 0.0                                   # 카메라가 보는 곳 (타일 단위, z는 아래쪽 줄일수록 큼)
 _decor = (None, [], [])                         # (맵, 해골 자리, 촛대 자리): 층마다 한 번만 계산
@@ -279,6 +280,22 @@ def spike_rise(c, r):
     return max(0.0, min(1.0, p / RISE, (t - p) / RISE))
 
 
+def draw_spike_plates():
+    """바닥 가시 (AI 그림 4장): 판을 칸에 세워서 그리고, 솟은 정도에 따라 장을 고름 (먼 줄부터).
+    바닥과 함께 캐릭터보다 먼저 그려서, 판 위에 선 캐릭터의 발이 가려지지 않게 함"""
+    img = IMG['a_spike0']
+    w = PLATE_W * TILE
+    h = w * img.h / img.w * PLATE_STRETCH
+    for r in range(ROWS):
+        for c in range(COLS):
+            if level.grid[r][c] != '^':
+                continue
+            k = spike_rise(c, r)
+            f = 0 if k <= 0 else (1 if k < 0.34 else (2 if k < 0.67 else 3))
+            x, y = level.tile_center(c, r)
+            stand('a_spike%d' % f, x, y - TILE / 2, w, h)
+
+
 def up_spike(b, x, z, hgt):
     """바닥에서 위로 솟은 가시 하나: 십자로 겹친 삼각형 두 장 (옆을 보는 날 먼저, 앞을 보는 날 나중)"""
     s = UP_S
@@ -373,7 +390,7 @@ def draw_pits():
 
 def draw_floor():
     """바닥: 구덩이를 먼저 그리고, 칸마다 사각형 하나 (같은 그림끼리 묶어서 그림).
-    AI 바닥이면 바닥 가시 칸에 가시 구멍 4개(색만)를 찍고, 해골 더미를 바닥에 눕혀서 깔기"""
+    바닥 가시는 AI 가시 그림이 있으면 판 그림을, 없으면 가시 구멍 4개(색만)를 그림. 해골 더미는 바닥에 눕혀서 깔기"""
     draw_pits()
     floors, holes = Group(), Batch()
     for r in range(ROWS):
@@ -383,7 +400,7 @@ def draw_floor():
                 continue
             floors.get(name).quad([(c, r, 0), (c + 1, r, 0), (c + 1, r + 1, 0), (c, r + 1, 0)],
                                   floor_uv(c, r), 1.0)
-            if art.ok and AI_TILES and level.grid[r][c] == '^':
+            if art.ok and AI_TILES and not art.spike_ok and level.grid[r][c] == '^':
                 for oz in SPOTS:
                     for ox in SPOTS:
                         x, z, k = c + ox, r + oz, HOLE
@@ -399,6 +416,8 @@ def draw_floor():
         skulls.quad([(c + 0.5 - k, r + 0.5 - k, 0), (c + 0.5 + k, r + 0.5 - k, 0),
                      (c + 0.5 + k, r + 0.5 + k, 0), (c + 0.5 - k, r + 0.5 + k, 0)], UV, 0.9)
     skulls.draw('a_skull')
+    if art.spike_ok:
+        draw_spike_plates()
 
 
 def draw_exit(c, r):
@@ -560,7 +579,7 @@ class WallRow:
                     draw_barrel(c + 0.5, r + 0.5, 0.38 * s, 0.95 * s)
             elif ch == 'E':
                 draw_exit(c, r)
-            elif ch == '^':
+            elif ch == '^' and not art.spike_ok:
                 k = spike_rise(c, r)
                 if k > 0:
                     self.draw_up_spikes(c, k)                      # 구멍에서 솟은 입체 가시 2 × 2
