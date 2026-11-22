@@ -8,6 +8,7 @@ import level
 import effects
 import items
 import floors
+import cards
 
 player = None
 enemies = []
@@ -25,8 +26,29 @@ locked_t = 0.0                             # '잠김' 표시를 다시 띄우기
 ascend_t = 0.0                             # 출구 계단을 걸어 올라가는 중 남은 시간 (0이면 아님)
 spawn_t = 0.0                              # 다음 적 증원까지 남은 시간
 spawn_cap = 0                              # 살아 있는 적이 이 수보다 적을 때만 증원 (층 시작 때 적 수)
+up = {}                                    # 강화 카드 단계 {카드 id: 단계}
 light_t = game_settings.START_LIGHT        # 지금 빛의 양 (2주차부터 시간이 지나면 줄어듦)
 ST = dict(game_settings.BASE_STATS)        # 주인공 능력치 (3주차에 강화 카드로 오름)
+
+
+def apply_upgrades():
+    """강화 단계(up)에 맞춰 능력치를 기본값에서 다시 계산"""
+    ST.clear()
+    ST.update(game_settings.BASE_STATS)
+    ST['kill_light'] = game_settings.KILL_LIGHT
+    ST['start_light'] = game_settings.START_LIGHT
+    for c in cards.ALL:
+        lv = up.get(c['id'], 0)
+        if lv:
+            cards.apply(ST, c, lv)
+
+
+def new_run():
+    """새 판 시작: 시작 층(START_FLOOR, 보통 1층)부터, 강화 없음, 플레이 시간 0"""
+    global floor, play_time
+    floor, play_time = game_settings.START_FLOOR, 0.0
+    up.clear()
+    apply_upgrades()
 
 
 def light_radius():
@@ -51,7 +73,7 @@ def reset_floor():
     """층을 새로 시작할 때: 빛을 채우고, 목록과 처치 수, 열쇠, 증원 시간을 비움"""
     global light_t, dead_t, enemies, orbs, pickups, kills, need, has_key, key, cleared, locked_t, ascend_t
     global spawn_t, spawn_cap
-    light_t = game_settings.START_LIGHT
+    light_t = ST['start_light']
     dead_t = 0.0
     enemies, orbs, pickups = [], [], []
     kills = need = 0
@@ -122,7 +144,7 @@ def kill(e):
         effects.burst(e.x, e.y + 8, 'px_white', 6, 120)
         if e.carry > 0:
             drop_light(e.x, e.y, e.carry)
-        add_light(game_settings.KILL_LIGHT)
+        add_light(ST['kill_light'])
         kills += 1
         if key is None and not has_key and kills >= need:
             drop_key(e.x, e.y)

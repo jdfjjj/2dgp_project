@@ -17,11 +17,11 @@ from draw_util import box
 import title_mode
 import gameover_mode
 import ready_mode
+import upgrade_mode
 
 
 def init():
-    server.floor = game_settings.START_FLOOR
-    server.play_time = 0.0
+    server.new_run()                           # 시작 층, 강화, 플레이 시간 초기화
     start_floor()
 
 
@@ -76,7 +76,9 @@ def pause():
 
 
 def resume():
-    pass
+    if server.cleared:                         # 강화를 고르고 돌아오면 다음 층으로
+        server.floor += 1
+        start_floor()
 
 
 def handle_events():
@@ -100,9 +102,8 @@ def update():
     spawn_more(dt)
     if server.player.hearts > 0:
         server.play_time += dt
-    if server.cleared:                         # 열쇠를 들고 출구에 들어가면 다음 층
-        server.floor += 1
-        start_floor()
+    if server.cleared:                         # 열쇠를 들고 출구에 들어가면 강화를 고르고 다음 층
+        game_framework.push_mode(upgrade_mode)
         return
     if server.dead_t > 0:                      # 쓰러지고 잠깐 뒤 게임 오버
         server.dead_t -= dt

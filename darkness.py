@@ -65,13 +65,13 @@ class Darkness:
             draw_darkness(lights)
         if server.ascend_t > 0:
             p.draw_ascend()                                               # 출구 계단을 올라가는 모습
-        else:
+        elif not server.cleared:                                          # 다 올라가면(강화 화면 뒤) 부채꼴·손의 빛은 안 그림
             p.draw_aim()                                                  # 공격 범위 부채꼴
             img_draw('glow_y', p.x, p.y + 20, rad * 2.2, rad * 2.2, 0.06)     # 빛이 닿는 곳의 따뜻한 기운
             hx, hy = p.hand()
             img_draw('glow_y', hx, hy, 40, 40, 0.7 + 0.15 * math.sin(t * 11))  # 손의 빛
             img_draw('glow_w', hx, hy, 8, 8, 0.9)
-        if server.has_key and server.ascend_t <= 0:                       # 열쇠를 들면: 머리 위 열쇠, 출구가 은은히 빛남
+        if server.has_key and server.ascend_t <= 0 and not server.cleared:   # 열쇠를 들면: 머리 위 열쇠, 출구가 은은히 빛남
             img_draw('i_key', p.x, p.feet() + 82 + math.sin(t * 4) * 3, 22, 10)
             ex, ey = level.exit_pos
             img_draw('glow_y', ex, ey + 8, 90, 90, 0.2 + 0.15 * math.sin(t * 3))

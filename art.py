@@ -44,6 +44,9 @@ stairs_ok = False                # 출구 계단 그림을 불러왔는지
 SPIKE_FILE = 'tiles_spike.png'   # 바닥 가시 4장 (왼위 들어감 → 오위 → 왼아래 → 오아래 다 솟음), 흰 배경
 SPIKE_PX = 96                    # 줄인 바닥 가시 그림 너비 (px)
 spike_ok = False                 # 바닥 가시 그림을 불러왔는지 (없으면 도형 가시)
+CARD_FILE = 'cards.png'          # 강화 카드 테두리 (왼위 보통, 오위 고름, 왼아래 특별, 오아래 안 씀), 분홍 배경
+CARD_PX = 230                    # 줄인 카드 테두리 그림 너비 (px). 화면에는 키우지 않고 그대로 그림
+card_ok = False                  # 카드 테두리 그림을 불러왔는지 (없으면 네모 카드)
 ok = False                       # AI 그림을 다 불러왔는지
 fx = None                        # 이펙트 그림
 
@@ -284,7 +287,7 @@ def _recolor(out, tone):
 def load():
     """AI 그림을 손질해서 불러옴 (캔버스를 연 뒤에). 원본이 하나라도 없으면 ok = False.
     바닥 가시(tiles_spike.png), 출구 계단(tiles_stairs.png)은 있으면 따로 불러옴"""
-    global ok, fx, spike_ok, stairs_ok
+    global ok, fx, spike_ok, stairs_ok, card_ok
     files = {p[0] for p in PARTS.values()} | {FX_FILE}
     missing = sorted(f for f in files if not os.path.exists(os.path.join(sheet.IMG_DIR, f)))
     if missing:
@@ -313,6 +316,12 @@ def load():
             for i, path in enumerate(stairs):
                 draw_util.IMG['a_stair%d' % i] = load_image(path)
             stairs_ok = True
+    if os.path.exists(os.path.join(sheet.IMG_DIR, CARD_FILE)):
+        cards = _cut_frames(CARD_FILE, 'a_cardw', [([(0, 0)], CARD_PX), ([(1, 0)], CARD_PX), ([(0, 1)], CARD_PX)])   # 카드마다 따로 딱 맞게 자름
+        if cards:
+            for i, path in enumerate(cards):
+                draw_util.IMG['a_cardw%d' % i] = load_image(path)
+            card_ok = True
     draw_util.set_smooth(True)                                   # 이펙트는 부드럽게 늘림
     fx = load_image(os.path.join(sheet.IMG_DIR, FX_FILE))
     draw_util.set_smooth(False)

@@ -16,7 +16,6 @@ from draw_util import img_draw, IMG
 Flash_TIME = 0.3                 # 베기 궤적 이펙트 시간 (effects.Flash.TIME 과 같게): 이 동안 부채꼴을 숨김
 PIXEL = 33                       # 도트 그림의 주인공 키 (px)
 PLAYER_HEIGHT = PIXEL * 2        # 화면에 보일 키 = 도트 2배
-SPEED = game_settings.kmph_to_pps(game_settings.PLAYER_SPEED_KMPH)   # 16강: 10.7 km/h → 약 190 px/s
 IDLE_FPS = 3                     # 대기 동작: 1초에 넘기는 장 수
 ROWS = {                         # player.png 줄 번호: (바라보는 쪽, 동작)
     ('side', 'idle'): 0, ('side', 'walk'): 1, ('side', 'attack'): 2, ('side', 'hurt'): 3,
@@ -27,7 +26,7 @@ ROWS = {                         # player.png 줄 번호: (바라보는 쪽, 동
 
 def walk_frames_per_second():
     """16강: 1초에 넘길 걷기 그림 장 수 = 속도(m/s) / 한 걸음 주기 길이(m) × 한 주기 장 수"""
-    speed_mps = SPEED / game_settings.PIXEL_PER_METER
+    speed_mps = server.ST['speed'] / game_settings.PIXEL_PER_METER
     return speed_mps / game_settings.STRIDE_LENGTH_M * game_settings.WALK_FRAMES_PER_STRIDE
 
 
@@ -199,7 +198,7 @@ class Player:
     def walk(self):
         mx, my = self.input_dir()
         ln = math.hypot(mx, my)                    # 대각선도 같은 속도로
-        d = SPEED * game_framework.frame_time
+        d = server.ST['speed'] * game_framework.frame_time     # 이동 속도 강화가 반영됨
         level.move(self, mx / ln * d, my / ln * d)
 
     def feet(self):
@@ -236,7 +235,7 @@ class Player:
         self.states[self.state].do(self)
 
     def draw(self):
-        if server.ascend_t > 0:                    # 계단을 올라가는 중엔 어둠 위에서 draw_ascend 로 그림
+        if server.ascend_t > 0 or server.cleared:  # 계단을 올라가는 중엔 어둠 위에서 draw_ascend 로 그림 (다 올라가면 안 그림)
             return
         if self.invuln > 0 and self.hearts > 0 and int(self.invuln * 14) % 2 == 0:
             return                                 # 무적 시간엔 깜빡임
@@ -264,7 +263,7 @@ class Player:
         """공격 범위 부채꼴 (어둠 위에 그림): 평소엔 은은하게, 대기 중이면 흐렸다가 차오름.
         AI 베기 궤적이 나오는 동안은 숨겨서 이펙트와 겹치지 않게"""
         st = server.ST
-        if art.ok and st['slash_cd'] - self.atk_cd < Flash_TIME:
+        if art.ok and self.atk_cd > 0 and st['slash_cd'] - self.atk_cd < Flash_TIME:   # 공격 직후에만 숨김
             return
         name = 'fan%d' % int(round(st['arc']))
         if name not in IMG:
