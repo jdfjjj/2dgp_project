@@ -1,9 +1,10 @@
 import draw_util
 import server
 import enemy
+import floors
 import game_settings
 from game_settings import W, H, HUD_Y
-from draw_util import img_draw, box
+from draw_util import img_draw, box, say, get_font, text_width
 
 BAR_W, BAR_H = 200, 12                   # 빛 게이지 크기 (화면 가운데, 맵 맨 위에 작게)
 BAR_TICKS = 10                           # 게이지를 나누는 칸 수
@@ -16,6 +17,7 @@ def draw():
     box('px_lav', 0, HUD_Y, W, HUD_Y + 1, 0.25)                      # 정보창 아래 경계선
     draw_hearts((HUD_Y + H) / 2)
     draw_goal((HUD_Y + H) / 2)
+    draw_floor((HUD_Y + H) / 2)
     draw_light_bar(HUD_Y - 18)
 
 
@@ -44,6 +46,16 @@ def draw_goal(y):
             img.draw(0, 0, xi, y - 9, 18, alpha=0.3 if done else 1.0)
         if done:
             img_draw('px_lav', xi, y, 3, 22, 1.0, -0.7)
+
+
+def draw_floor(y):
+    """오른쪽 위: 지금 층과 층 종류 (예: 3층 사냥)"""
+    f = server.floor
+    name = floors.KIND_NAME[floors.kind(f)]
+    x = W - 26
+    say(name, x, y, 16, 'g', 'right', 'pixel')
+    x -= text_width(get_font(16, 'pixel'), name, 16) + 10
+    say('%d층' % (f + 1), x, y, 24, 'p', 'right', 'pixel')
 
 
 def draw_light_bar(y):

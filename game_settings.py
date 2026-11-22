@@ -10,6 +10,7 @@ IW, IH = COLS - 2, ROWS - 2
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 GEN_DIR = os.path.join(BASE_DIR, 'escape_assets')
 TITLE = 'IN THE DARK'
+START_FLOOR = 0                  # 시작 층 (0 = 1층). 확인할 때만 올려서 그 층부터 바로 시작
 
 # ─────────── 키 ───────────
 KEY_UP = (SDLK_w,)
@@ -46,9 +47,8 @@ WALK_FRAMES_PER_STRIDE = 4       # 한 걸음 주기에 들어가는 애니메�
 # ─────────── 빛 / 시야 ───────────
 LIGHT_BASE = 46                  # 빛이 없을 때 시야 (px)
 START_LIGHT = 8.0                # 층 시작할 때 빛
-LIGHT_DECAY = 0.25               # 1초에 줄어드는 빛
+LIGHT_DECAY = 0.25               # 1층에서 1초에 줄어드는 빛 (층마다 빨라짐: floors.light_decay)
 SHARD_LIGHT = 7                  # 빛 조각 하나로 채워지는 빛
-SHARD_COUNT = 6                  # 맵에 놓이는 빛 조각 수
 EXIT_MIN_DIST = 380              # 출구는 시작 위치에서 이만큼 이상 떨어진 곳에 (px)
 ASCEND_TIME = 1.2                # 출구 계단을 걸어 올라가는 시간 (초)
 EXIT_STAIR_H = 1.8               # 출구 계단 꼭대기 높이 (타일)
@@ -102,6 +102,7 @@ SLAM_RECOVER = 0.9               # 내려찍은 뒤 멈춰 있는 시간 (초)
 SLAM_CD = 2.2                    # 다음 내려찍기까지 (초)
 SLAM_DMG = 2                     # 내려찍기 피해 (하트)
 BRUTE_SHRINK = 0.12              # 큰 그림자가 한 번 베일 때마다 작아지는 비율
+SPAWN_DIST = 260                 # 증원된 적이 나타나는 곳: 주인공에게서 이만큼 이상 떨어진 바닥 (px, 시야 밖)
 
 
 def clampf(v, lo, hi):

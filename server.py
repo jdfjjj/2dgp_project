@@ -7,6 +7,7 @@ import game_world
 import level
 import effects
 import items
+import floors
 
 player = None
 enemies = []
@@ -22,6 +23,8 @@ key = None                                 # 바닥에 떨어진 열쇠
 cleared = False                            # 열쇠를 들고 출구에 들어갔는지 (다음 층으로)
 locked_t = 0.0                             # '잠김' 표시를 다시 띄우기까지 남은 시간
 ascend_t = 0.0                             # 출구 계단을 걸어 올라가는 중 남은 시간 (0이면 아님)
+spawn_t = 0.0                              # 다음 적 증원까지 남은 시간
+spawn_cap = 0                              # 살아 있는 적이 이 수보다 적을 때만 증원 (층 시작 때 적 수)
 light_t = game_settings.START_LIGHT        # 지금 빛의 양 (2주차부터 시간이 지나면 줄어듦)
 ST = dict(game_settings.BASE_STATS)        # 주인공 능력치 (3주차에 강화 카드로 오름)
 
@@ -33,9 +36,9 @@ def light_radius():
 
 
 def update_light(dt):
-    """시간이 지나면 빛이 조금씩 줄어듦"""
+    """시간이 지나면 빛이 조금씩 줄어듦 (층이 올라갈수록 빨리)"""
     global light_t
-    light_t = max(0.0, light_t - game_settings.LIGHT_DECAY * dt)
+    light_t = max(0.0, light_t - floors.light_decay(floor) * dt)
 
 
 def add_light(v):
@@ -45,13 +48,15 @@ def add_light(v):
 
 
 def reset_floor():
-    """층을 새로 시작할 때: 빛을 채우고, 목록과 처치 수, 열쇠를 비움"""
+    """층을 새로 시작할 때: 빛을 채우고, 목록과 처치 수, 열쇠, 증원 시간을 비움"""
     global light_t, dead_t, enemies, orbs, pickups, kills, need, has_key, key, cleared, locked_t, ascend_t
+    global spawn_t, spawn_cap
     light_t = game_settings.START_LIGHT
     dead_t = 0.0
     enemies, orbs, pickups = [], [], []
     kills = need = 0
     has_key, key, cleared, locked_t, ascend_t = False, None, False, 0.0, 0.0
+    spawn_t, spawn_cap = floors.spawn_every(floor), 0
 
 
 def player_attack():

@@ -7,6 +7,7 @@ import game_world
 import darkness
 import level
 import mapgen
+import floors
 import server
 import items
 import hud
@@ -18,29 +19,50 @@ import gameover_mode
 
 
 def init():
-    server.floor = 0
+    server.floor = game_settings.START_FLOOR
     server.play_time = 0.0
     start_floor()
 
 
 def start_floor():
-    """지금 층(server.floor)을 새로 만듦: 랜덤 맵, 출구, 적, 빛 조각, 주인공 (하트와 빛은 층마다 다시 채움)"""
+    """지금 층(server.floor)을 새로 만듦: 랜덤 맵, 배경 테마, 출구, 적(층마다 늘어남), 빛 조각, 주인공
+    (하트와 빛은 층마다 다시 채움). 층마다 달라지는 값은 floors.py"""
     game_world.clear()
-    level.build(mapgen.gen_map(server.floor))
+    f = server.floor
+    level.build(mapgen.gen_map(f))
+    level.theme = floors.theme(f)
     level.place_exit(game_settings.EXIT_MIN_DIST)
     game_world.add_object(level.LevelView(), game_world.LAYER_FLOOR)
     server.reset_floor()
-    kinds = ['blob', 'blob', 'thief', 'brute']           # 시험용 배치 (층마다 적 구성은 다음에 정함)
+    kinds = floors.enemy_kinds(f)
     for kind, (x, y) in zip(kinds, level.random_spots(len(kinds), level.start, 170)):
         server.enemies.append(Enemy(kind, x, y))
     game_world.add_objects(server.enemies, game_world.LAYER_CHAR)
-    server.need = min(max(3, len(server.enemies) - 2), 14)   # 열쇠에 필요한 처치 수 (PRD 8.3)
-    for x, y in level.random_spots(game_settings.SHARD_COUNT, level.start, 150):
+    server.need = floors.need(len(server.enemies))       # 열쇠에 필요한 처치 수
+    server.spawn_cap = len(server.enemies)               # 증원은 이 수까지
+    for x, y in level.random_spots(floors.shards(f), level.start, 150):
         server.pickups.append(items.Pickup(x, y))
     game_world.add_objects(server.pickups, game_world.LAYER_ITEM)
     server.player = Player(*level.start)
     game_world.add_object(server.player, game_world.LAYER_CHAR)
     game_world.add_object(darkness.Darkness(), game_world.LAYER_DARK)
+
+
+def spawn_more(dt):
+    """적 증원: 주기마다, 살아 있는 적이 층 시작 때보다 적으면 주인공에게서 먼 어두운 바닥에 그림자 한 마리"""
+    p = server.player
+    if p.hearts <= 0 or server.ascend_t > 0 or server.cleared:
+        return
+    server.spawn_t -= dt
+    if server.spawn_t > 0:
+        return
+    server.spawn_t = floors.spawn_every(server.floor)
+    if len(server.enemies) >= server.spawn_cap:
+        return
+    for x, y in level.random_spots(1, (p.x, p.y), game_settings.SPAWN_DIST):
+        e = Enemy('blob', x, y)
+        server.enemies.append(e)
+        game_world.add_object(e, game_world.LAYER_CHAR)
 
 
 def finish():
@@ -73,6 +95,7 @@ def update():
     server.check_contacts()
     server.check_traps()
     server.check_exit(dt)
+    spawn_more(dt)
     if server.player.hearts > 0:
         server.play_time += dt
     if server.cleared:                         # 열쇠를 들고 출구에 들어가면 다음 층

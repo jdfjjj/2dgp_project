@@ -1,6 +1,7 @@
 import math
 import random
 
+import floors
 import game_framework
 import game_settings
 import level
@@ -28,8 +29,9 @@ class Enemy:
         self.hp = d['hp']
         self.max_hp = d['hp']
         self.armor = d.get('armor', False)       # 큰 그림자: 빛을 맞아야 공격이 통함
-        self.walk_speed = game_settings.kmph_to_pps(d['walk'])
-        self.chase_speed = game_settings.kmph_to_pps(d['chase'])
+        k = floors.enemy_speed(server.floor)     # 층이 올라갈수록 빨라짐
+        self.walk_speed = game_settings.kmph_to_pps(d['walk']) * k
+        self.chase_speed = game_settings.kmph_to_pps(d['chase']) * k
         self.x, self.y = x, y
         self.r = d['r']                          # 충돌 반지름
         self.face = 1
@@ -163,6 +165,7 @@ class Enemy:
         if d < game_settings.CLOSE_DETECT:
             return True
         reach = game_settings.DETECT_BASE + server.light_radius() * 0.5   # 빛이 밝을수록 멀리서 알아챔
+        reach += floors.detect_bonus(server.floor)                         # 층이 올라갈수록 멀리서 알아챔
         return d < reach and level.can_see(self.x, self.y, p.x, p.y)
 
     def chase(self, dt, p):
