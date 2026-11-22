@@ -16,6 +16,7 @@ from enemy import Enemy
 from draw_util import box
 import title_mode
 import gameover_mode
+import ready_mode
 
 
 def init():
@@ -46,6 +47,7 @@ def start_floor():
     server.player = Player(*level.start)
     game_world.add_object(server.player, game_world.LAYER_CHAR)
     game_world.add_object(darkness.Darkness(), game_world.LAYER_DARK)
+    game_framework.push_mode(ready_mode)       # 층 시작 화면 (카운트다운 동안 게임은 멈춤)
 
 
 def spawn_more(dt):
@@ -108,9 +110,14 @@ def update():
             game_framework.change_mode(gameover_mode)
 
 
-def draw():
-    clear_canvas()
+def draw_world():
+    """게임 화면만 그림 (층 시작 화면, 강화 화면이 뒤에 깔 때도 씀)"""
     box('dark', 0, 0, W, H)
     game_world.render()
     hud.draw()
+
+
+def draw():
+    clear_canvas()
+    draw_world()
     update_canvas()

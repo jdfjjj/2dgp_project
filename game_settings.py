@@ -50,6 +50,7 @@ START_LIGHT = 8.0                # 층 시작할 때 빛
 LIGHT_DECAY = 0.25               # 1층에서 1초에 줄어드는 빛 (층마다 빨라짐: floors.light_decay)
 SHARD_LIGHT = 7                  # 빛 조각 하나로 채워지는 빛
 EXIT_MIN_DIST = 380              # 출구는 시작 위치에서 이만큼 이상 떨어진 곳에 (px)
+READY_TIME = 3.0                 # 층 시작 카운트다운 (초)
 ASCEND_TIME = 1.2                # 출구 계단을 걸어 올라가는 시간 (초)
 EXIT_STAIR_H = 1.8               # 출구 계단 꼭대기 높이 (타일)
 EXIT_STAIR_LEN = 2.4             # 계단 아래에서 꼭대기 입구까지 걸어가는 거리 (타일)
