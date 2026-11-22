@@ -42,7 +42,7 @@ IRON = (58, 58, 74)                             # 잠긴 출구 쇠창살 색
 IRON_LIT = (128, 126, 150)                      # 쇠창살 밝은 부분 (창끝, 받침 윗면)
 GATE_H = 1.0                                    # 옆 출구 쇠창살 높이 (타일)
 STAIR_STEPS = 9                                 # 출구 계단 칸 수 (계단 세 칸에 나눠서)
-STAIR_TOP_W, STAIR_SIDE_W = 1.7, 3.2            # 출구 계단 그림 너비 (타일): 위쪽 가장자리, 옆 가장자리
+STAIR_TOP_W = 2.2                               # 위쪽 출구 계단 그림 너비 (타일)
 STAIR_SHADE = 0.6                               # 출구 계단 밝기: 0.6 = 벽 윗면과 같게, 1.0 = 바닥과 같게 (층 테마 색·보랏빛 조명도 같이 입힘)
 STAIR_SIDE_Z = 0.55                             # 옆 계단 그림 바닥을 담 틈 칸의 어디에 맞출지 (0 = 위쪽 끝, 1 = 아래쪽 끝)
 TRIM_LOCK, TRIM_OPEN, TRIM_W = (190, 150, 255), (255, 215, 120), 0.07   # 출구 테두리 색 (잠김, 열림), 두께 (타일)
@@ -235,8 +235,8 @@ class Batch:
         for k, (sx, sy, col, u, v) in enumerate(self.v):
             vt = verts[k]
             vt.position.x, vt.position.y = sx, sy
-            vt.color.r, vt.color.g, vt.color.b = (max(0, min(255, int(ch))) for ch in col)
-            vt.color.a = 255
+            vt.color.r, vt.color.g, vt.color.b = (max(0, min(255, int(ch))) for ch in col[:3])
+            vt.color.a = max(0, min(255, int(col[3]))) if len(col) > 3 else 255   # 색에 네 번째 값이 있으면 투명도
             vt.tex_coord.x, vt.tex_coord.y = u, v
         idx = (ctypes.c_int * len(self.i))(*self.i)
         tex = IMG[name].texture if name else None
@@ -549,28 +549,18 @@ def draw_stairs(c, r):
 
 
 def draw_exit_sprite(c, r):
-    """출구 계단 (AI 그림): 탑 바깥 심연 위로 올라가는 계단. 층 테마 색·보랏빛 조명을 STAIR_SHADE 밝기로 입힘
-    - 위쪽: 담이 뚫린 칸(E)에서 화면 위로 (잠기면 그림 속 쇠창살)
-    - 옆쪽: 담 바로 안쪽 칸(E) 옆, 담 바깥에서 시작해 바깥쪽으로 (늘 열린 그림, 오른쪽은 좌우로 뒤집음)"""
+    """출구 계단 (AI 그림): 위쪽 담 틈 칸(E)의 맵 쪽 끝에서 화면 위로 세워 그림 (계단이 틈 칸을 덮음).
+    잠기면 계단 아래 쇠창살 그림, 열쇠를 들면 열린 그림. 층 테마 색·보랏빛 조명을 STAIR_SHADE 밝기로 입힘"""
     if not art.stairs_ok:
         return
-    d = level.exit_dir
-    if d == 'top':
-        img = IMG['a_stair%d' % (1 if server.has_key else 0)]
-        w = STAIR_TOP_W * TILE
-        mid, base_z, flip = c + 0.5, r + 1, ''                  # 그림 바닥을 담 틈 칸의 아래쪽 끝에
-    else:
-        img = IMG['a_stair3']                                   # 옆 계단은 늘 열린 그림
-        w = STAIR_SIDE_W * TILE
-        mid = (c - 1 - STAIR_SIDE_W / 2) if d == 'left' else (c + 2 + STAIR_SIDE_W / 2)   # 계단 아래 끝이 담 바깥면에
-        base_z, flip = r + STAIR_SIDE_Z, ('' if d == 'left' else 'h')
+    img = IMG['a_stair%d' % (1 if server.has_key else 0)]
+    w = STAIR_TOP_W * TILE
     h = w * img.h / img.w
-    sx, sy, k = project(mid * TILE, HUD_Y - base_z * TILE)
+    sx, sy, k = project((c + 0.5) * TILE, HUD_Y - (r + 1) * TILE)
     t = TINTS[level.theme % len(TINTS)] if art.ok and AI_TILES else (1.0, 1.0, 1.0)
     sdl2.SDL_SetTextureColorMod(img.texture, *(int(255 * STAIR_SHADE * a * b) for a, b in zip(AMBIENT, t)))
-    img.composite_draw(0, flip, sx + OFF[0], sy + h * k / 2 + OFF[1], w * k, h * k)
+    img.composite_draw(0, '', sx + OFF[0], sy + h * k / 2 + OFF[1], w * k, h * k)
     sdl2.SDL_SetTextureColorMod(img.texture, 255, 255, 255)
-
 
 def draw_side_gate(x, r):
     """옆 출구의 쇠창살: 담 틈 칸(r)을 담 줄 방향(위아래)으로 막는 창살. 세로 창살 6개 + 창끝 + 가로 받침 두 줄 (먼 쪽부터)"""
@@ -702,7 +692,7 @@ class WallRow:
                 else:
                     img_draw('shadow', x, y - 6, 34 * s, 10 * s, 0.8)
                     draw_barrel(c + 0.5, r + 0.5, 0.38 * s, 0.95 * s)
-            elif ch == 'E':
+            elif ch == 'E':                                        # 출구 계단 (담 다음에 그려서 계단이 담 위로 보임)
                 draw_exit_sprite(c, r)                             # 가장자리 담 틈에서 바깥으로 올라가는 계단
             elif ch == '^' and not art.spike_ok:
                 k = spike_rise(c, r)

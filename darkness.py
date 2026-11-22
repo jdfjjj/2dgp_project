@@ -45,7 +45,7 @@ class Darkness:
 
     def update(self):
         self.clock += game_framework.frame_time
-        if game_settings.PERSPECTIVE:
+        if game_settings.PERSPECTIVE and server.ascend_t <= 0:            # 계단을 올라가는 동안은 카메라를 멈춤 (출구 그림이 기울어 보이지 않게)
             camera.follow(server.player)
 
     def draw(self):

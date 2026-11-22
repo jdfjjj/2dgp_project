@@ -4,21 +4,21 @@ import enemy
 import floors
 import game_settings
 from game_settings import W, H, HUD_Y
-from draw_util import img_draw, box, say, get_font, text_width
+from draw_util import img_draw, box, say
 
 BAR_W, BAR_H = 200, 12                   # 빛 게이지 크기 (화면 가운데, 맵 맨 위에 작게)
 BAR_TICKS = 10                           # 게이지를 나누는 칸 수
 
 
 def draw():
-    """화면 위쪽 정보창: 하트, 그 아래 가운데에 빛 게이지"""
+    """화면 위쪽 정보창: 왼쪽 하트, 가운데 목표(적 얼굴)와 그 아래 빛 게이지, 오른쪽 층"""
     draw_util.CAM = None                                             # 정보창은 화면 기준으로 (원근 투영 끄기)
     box('dark', 0, HUD_Y, W, H)                                      # 정보창 배경 (바닥이 비치지 않게)
     box('px_lav', 0, HUD_Y, W, HUD_Y + 1, 0.25)                      # 정보창 아래 경계선
     draw_hearts((HUD_Y + H) / 2)
-    draw_goal((HUD_Y + H) / 2)
+    draw_goal(H - 20)
     draw_floor((HUD_Y + H) / 2)
-    draw_light_bar(HUD_Y - 18)
+    draw_light_bar(HUD_Y + 19)
 
 
 def draw_hearts(y):
@@ -30,7 +30,7 @@ def draw_hearts(y):
 
 
 def draw_goal(y):
-    """목표 (정보창 가운데): 처치해야 할 수만큼 적 얼굴, 처치한 칸은 흐리게 긋고, 열쇠를 들면 열쇠 그림"""
+    """목표 (정보창 가운데): 처치해야 할 수만큼 적 얼굴 (뒤에 은은한 후광), 처치한 칸은 흐리게 긋고, 열쇠를 들면 열쇠 그림"""
     x = W / 2
     if server.has_key:
         img_draw('glow_y', x, y, 44, 44, 0.5)
@@ -38,24 +38,21 @@ def draw_goal(y):
         return
     img = enemy.Enemy.image
     n = server.need
-    x0 = x - (n - 1) * 11
+    x0 = x - (n - 1) * 12.5
     for i in range(n):
         done = i < server.kills
-        xi = x0 + i * 22
+        xi = x0 + i * 25
+        img_draw('glow_l', xi, y, 38, 38, 0.12 if done else 0.45)    # 얼굴 뒤 후광 (처치하면 흐려짐)
         if img:
-            img.draw(0, 0, xi, y - 9, 18, alpha=0.3 if done else 1.0)
+            img.draw(0, 0, xi, y - 10, 21, alpha=0.3 if done else 1.0)
         if done:
-            img_draw('px_lav', xi, y, 3, 22, 1.0, -0.7)
+            img_draw('px_lav', xi, y, 3, 25, 1.0, -0.7)
 
 
 def draw_floor(y):
-    """오른쪽 위: 지금 층과 층 종류 (예: 3층 사냥)"""
+    """오른쪽 위: 층 시작 화면 제목과 같은 글자를 작게 (예: 3층 - 사냥)"""
     f = server.floor
-    name = floors.KIND_NAME[floors.kind(f)]
-    x = W - 26
-    say(name, x, y, 16, 'g', 'right', 'pixel')
-    x -= text_width(get_font(16, 'pixel'), name, 16) + 10
-    say('%d층' % (f + 1), x, y, 24, 'p', 'right', 'pixel')
+    say('%d층 - %s' % (f + 1, floors.KIND_NAME[floors.kind(f)]), W - 26, y, 22, 'l', 'right', 'pixel')
 
 
 def draw_light_bar(y):

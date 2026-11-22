@@ -35,7 +35,7 @@ def ch_at(x, y):
     return '#'
 
 
-SOLID = '#BSU'                           # 지나갈 수 없는 칸: 벽, 나무통, 가시벽, 출구 계단 위쪽
+SOLID = '#BSUE'                          # 지나갈 수 없는 칸: 벽, 나무통, 가시벽, (예전 계단), 출구 (계단이 담 틈을 덮어서 그 앞에서 멈춤)
 
 
 def random_spots(n, avoid, min_d):
@@ -50,27 +50,19 @@ def random_spots(n, avoid, min_d):
 
 
 def place_exit(min_d):
-    """출구(바깥 계단). 시작 위치에서 min_d 이상 떨어진 곳 중에서 고름
-    - 위쪽 가장자리: 담 한 칸을 뚫어서 E (그 너머로 계단, 잠기면 그림 속 쇠창살)
-    - 왼쪽·오른쪽 가장자리: 담은 그대로 두고, 담 바로 안쪽 바닥 칸이 E (담 바깥에서 계단이 시작, 가시벽 구간은 피함)"""
+    """출구(바깥 계단): 위쪽 가장자리 담 한 칸을 뚫어서 E. 그 칸은 계단 그림이 덮고, 주인공은 그 앞에서 멈춤
+    (열쇠를 들고 닿으면 계단을 올라감, 없으면 '잠김'). 시작 위치에서 min_d 이상 떨어진 곳 중에서 고름"""
     global exit_pos, exit_dir
-    cand = []
-    for c in range(2, COLS - 2):                                  # 위쪽 가장자리
-        if grid[0][c] == '#' and grid[1][c] == '.':
-            cand.append((c, 0, 'top'))
-    for r in range(2, ROWS - 2):                                  # 왼쪽, 오른쪽 가장자리
-        for edge, inner, d in ((0, 1, 'left'), (COLS - 1, COLS - 2, 'right')):
-            if (grid[r][edge] == '#' and grid[r][inner] == '.'
-                    and grid[r - 1][edge] != 'S' and grid[r + 1][edge] != 'S'):
-                cand.append((inner, r, d))
+    cand = [c for c in range(2, COLS - 2) if grid[0][c] == '#' and grid[1][c] == '.']
 
-    def dist(t):
-        x, y = tile_center(t[0], t[1])
+    def dist(c):
+        x, y = tile_center(c, 0)
         return math.hypot(x - start[0], y - start[1])
-    far = [t for t in cand if dist(t) >= min_d]
-    c, r, exit_dir = random.choice(far or sorted(cand, key=lambda t: -dist(t))[:5])
-    grid[r][c] = 'E'
-    exit_pos = tile_center(c, r)
+    far = [c for c in cand if dist(c) >= min_d]
+    c = random.choice(far or sorted(cand, key=lambda k: -dist(k))[:5])
+    exit_dir = 'top'                                              # 옆 출구는 안 씀 (4주차에 도형 계단으로 검토)
+    grid[0][c] = 'E'
+    exit_pos = tile_center(c, 0)
 
 
 def near_floor(x, y):

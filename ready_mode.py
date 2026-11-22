@@ -53,14 +53,16 @@ def update():
 
 
 def draw():
-    """글자는 화면 위쪽, 새 적 소개는 맨 아래 (원근 시점에서 주인공이 서 있는 가운데 아래는 비워 둠)"""
+    """화면 가운데: 'n층 - 사냥', 목표, 카운트다운 (뒤에 어두운 띠). 새로운 적 소개는 맨 아래"""
     clear_canvas()
     play_mode.draw_world()
     box('shade', 0, 0, W, HUD_Y, 0.5)
+    cy = HUD_Y / 2
+    box('shade', 0, cy - 115, W, cy + 105, 0.6)                  # 글자 뒤 어두운 띠
     f = server.floor
-    say('%d층 - %s' % (f + 1, floors.KIND_NAME[floors.kind(f)]), W / 2, HUD_Y - 64, 36, 'l', 'center', 'pixel')
-    say('적을 %d마리 처치하면 열쇠가 나와요' % server.need, W / 2, HUD_Y - 106, 18, 'w', 'center', 'pixel')
-    say(str(math.ceil(game_settings.READY_TIME - clock)), W / 2, HUD_Y - 180, 72, 'y', 'center', 'pixel')
+    say('%d층 - %s' % (f + 1, floors.KIND_NAME[floors.kind(f)]), W / 2, cy + 66, 36, 'l', 'center', 'pixel')
+    say('적 %d마리 처치 -> 탈출' % server.need, W / 2, cy + 12, 20, 'w', 'center', 'pixel')
+    say(str(math.ceil(game_settings.READY_TIME - clock)), W / 2, cy - 62, 56, 'y', 'center', 'pixel')
     intro = INTRO.get(f)
     if intro:
         draw_intro(intro, 84)

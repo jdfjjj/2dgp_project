@@ -12,7 +12,7 @@ import resources
 import sheet
 import draw_util
 
-ART_VER = 4                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
+ART_VER = 6                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
 TILE_PX = 64                     # 줄인 타일 그림 한 칸 크기 (px)
 FLOOR_PX = 64                    # 바닥 그림 한 칸 크기 (게임 타일 2 × 2 를 덮음). 작을수록 무늬가 굵고 덜 어지러움
 PROP_PX = 64                     # 소품 그림 높이 (px)
@@ -37,7 +37,9 @@ PARTS = {                        # 이름: (원본 파일, 가로 칸, 세로 �
 }
 FX_FILE = 'effects.png'          # 4 × 4 이펙트 (검은 배경, 빛을 더하는 방식으로 그림)
 STAIR_FILE = 'tiles_stairs.png'  # 출구 계단 4장 (왼위 위쪽 잠김, 오위 위쪽 열림, 왼아래 옆쪽 잠김, 오아래 옆쪽 열림), 분홍 배경
-STAIR_PX = (96, 150)             # 줄인 출구 계단 그림 너비 (위쪽, 옆쪽) (px)
+STAIR_PX = (160, 220)             # 줄인 출구 계단 그림 너비 (위쪽, 옆쪽) (px)
+STAIR_TONE_FROM = ('a_floor0', 'a_wfront0')   # 출구 계단을 이 그림들(바닥, 벽 앞면)의 평균 색으로 다시 물들임 (빈 () 면 원래 색)
+STAIR_TONE_MIX = 0.85                        # 얼마나 물들일지 (1 = 바닥·벽과 같은 색, 0 = 원래 그림 색). 바꾸면 알아서 다시 만듦
 stairs_ok = False                # 출구 계단 그림을 불러왔는지
 SPIKE_FILE = 'tiles_spike.png'   # 바닥 가시 4장 (왼위 들어감 → 오위 → 왼아래 → 오아래 다 솟음), 흰 배경
 SPIKE_PX = 96                    # 줄인 바닥 가시 그림 너비 (px)
@@ -197,7 +199,7 @@ def _make_frames():
     return dsts
 
 
-def _cut_frames(src_file, prefix, groups):
+def _cut_frames(src_file, prefix, groups, tone=None):
     """2×2 그림을 칸별로 손질: 배경 지우기, 묶음마다 같은 영역으로 잘라서 같은 너비로 줄이기.
     groups: [([(가로 칸, 세로 칸), ...], 너비 px), ...] → prefix0, prefix1, ... 순서의 경로 목록"""
     src = os.path.join(sheet.IMG_DIR, src_file)
@@ -241,10 +243,42 @@ def _cut_frames(src_file, prefix, groups):
                     if n >= 5:
                         o = (ty * ow + tx) * 4
                         out[o:o + 4] = bytes((rs // n, gs // n, bs // n, 255))
+            if tone:
+                _recolor(out, tone)                                # 바닥·벽과 비슷한 색으로
             resources.write_png(dsts[i], ow, oh,
                                 lambda x, y, out=out, ow=ow: out[(y * ow + x) * 4:(y * ow + x) * 4 + 4])
             i += 1
     return dsts
+
+
+def _avg_color(names):
+    """손질해 둔 그림들(escape_assets)의 평균 색 (r, g, b). 투명한 점은 뺌. 그림이 없으면 None"""
+    rs = gs = bs = n = 0
+    for name in names:
+        got = sheet._surface_bytes(os.path.join(game_settings.GEN_DIR, '%s_v%d.png' % (name, ART_VER)))
+        if not got:
+            continue
+        px = got[2]
+        for i in range(0, len(px), 4):
+            if px[i + 3] > 40:
+                rs, gs, bs, n = rs + px[i], gs + px[i + 1], bs + px[i + 2], n + 1
+    return (rs / n, gs / n, bs / n) if n else None
+
+
+def _recolor(out, tone):
+    """그림(RGBA 바이트)을 tone 색으로 다시 물들임: 그림의 평균 밝기가 tone 색이 되고, 밝고 어두운 차이는 그대로.
+    STAIR_TONE_MIX 만큼만 섞음 (출구 계단 돌을 바닥·벽 돌과 비슷한 색으로)"""
+    def lum(i):
+        return 0.3 * out[i] + 0.59 * out[i + 1] + 0.11 * out[i + 2]
+    idx = [i for i in range(0, len(out), 4) if out[i + 3]]
+    if not idx:
+        return
+    avg = max(1.0, sum(lum(i) for i in idx) / len(idx))
+    m = STAIR_TONE_MIX
+    for i in idx:
+        k = lum(i) / avg
+        for j in range(3):
+            out[i + j] = max(0, min(255, int(out[i + j] * (1 - m) + tone[j] * k * m)))
 
 
 def load():
@@ -271,8 +305,10 @@ def load():
                 draw_util.IMG['a_spike%d' % i] = load_image(path)
             spike_ok = True
     if os.path.exists(os.path.join(sheet.IMG_DIR, STAIR_FILE)):
-        stairs = _cut_frames(STAIR_FILE, 'a_stair',
-                             [([(0, 0), (1, 0)], STAIR_PX[0]), ([(0, 1), (1, 1)], STAIR_PX[1])])
+        stairs = _cut_frames(STAIR_FILE, 'a_stair_t%d_' % (round(STAIR_TONE_MIX * 100) if STAIR_TONE_FROM else 0),
+                             [([(0, 0)], STAIR_PX[0]), ([(1, 0)], STAIR_PX[0]),
+                              ([(0, 1)], STAIR_PX[1]), ([(1, 1)], STAIR_PX[1])],
+                             _avg_color(STAIR_TONE_FROM) if STAIR_TONE_FROM else None)   # 네 장 따로 자르고, 바닥·벽과 같은 색으로
         if stairs:
             for i, path in enumerate(stairs):
                 draw_util.IMG['a_stair%d' % i] = load_image(path)
