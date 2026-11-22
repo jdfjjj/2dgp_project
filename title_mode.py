@@ -11,6 +11,7 @@ import draw_util
 from draw_util import img_draw, box, say, draw_str, COLORS
 import sheet
 import play_mode
+import record
 
 MENU = ['게임 시작', '조작법', '게임 종료']
 BTN_W, BTN_H, BTN_Y, BTN_GAP = 280, 44, 330, 62
@@ -144,5 +145,7 @@ def draw():
 
     for i, label in enumerate(MENU):
         draw_button(label, W / 2, BTN_Y - i * BTN_GAP, i == sel)
+    if record.best > 0:
+        say('최고 기록  %d층' % record.best, W / 2, H - 200, 18, 'y', 'center', 'pixel')
     say('2DGP TERM PROJECT', W / 2, 26, 12, 'g', 'center', 'clean')
     update_canvas()

@@ -9,6 +9,7 @@ HUD_Y = ROWS * TILE
 IW, IH = COLS - 2, ROWS - 2
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 GEN_DIR = os.path.join(BASE_DIR, 'escape_assets')
+RECORD_FILE = os.path.join(BASE_DIR, 'best_floor.txt')   # 최고 층 기록 파일 (각자 기록이라 저장소에는 안 올림)
 TITLE = 'IN THE DARK'
 START_FLOOR = 0                  # 시작 층 (0 = 1층). 확인할 때만 올려서 그 층부터 바로 시작
 

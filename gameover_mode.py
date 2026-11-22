@@ -8,6 +8,7 @@ import draw_util
 from draw_util import img_draw, box, say
 import play_mode
 import title_mode
+import record
 
 clock = 0.0
 
@@ -48,10 +49,12 @@ def update():
 def draw():
     clear_canvas()
     box('dark', 0, 0, W, H)
-    img_draw('glow_l', W / 2, H / 2 + 90, 700, 240, 0.08)
-    draw_util.say_logo('GAME OVER', W / 2, H / 2 + 90, 64)
+    img_draw('glow_l', W / 2, H / 2 + 130, 700, 240, 0.08)
+    draw_util.say_logo('GAME OVER', W / 2, H / 2 + 130, 64)
+    say('도달  %d층' % (server.floor + 1), W / 2, H / 2 + 30, 30, 'w', 'center', 'pixel')
+    say('최고 기록  %d층' % record.best, W / 2, H / 2 - 20, 20, 'y', 'center', 'pixel')
     t = int(server.play_time)
-    say('플레이 시간  %d:%02d' % (t // 60, t % 60), W / 2, H / 2 - 10, 22, 'p', 'center', 'pixel')
+    say('플레이 시간  %d:%02d' % (t // 60, t % 60), W / 2, H / 2 - 60, 18, 'p', 'center', 'pixel')
     if int(clock * 2) % 2 == 0:
-        say('R 다시 하기   ·   Q 메인 화면', W / 2, H / 2 - 90, 20, 'g', 'center', 'pixel')
+        say('R 다시 하기   ·   Q 메인 화면', W / 2, H / 2 - 140, 20, 'g', 'center', 'pixel')
     update_canvas()

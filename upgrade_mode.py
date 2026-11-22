@@ -103,7 +103,7 @@ def draw():
             draw_card(c, i, False)
     if picks:
         draw_card(picks[sel], sel, True)                         # 고른 카드는 맨 위에
-    say('A/D 선택  ·  스페이스 결정', W / 2, 28, 16, 'g', 'center', 'pixel')
+    say('A/D 선택  ·  스페이스 결정 · 클릭', W / 2, 28, 16, 'g', 'center', 'pixel')
     update_canvas()
 
 
@@ -122,9 +122,13 @@ def draw_card(c, i, selected):
         box('panel', x1, y1, x2, y2)
     iy = cy + 72 + (math.sin(clock * 3 + i) * 3 if selected else 0)
     draw_icon(c, cx, iy)
-    say(c['name'], cx, cy - 4, 24, 'y' if selected else 'w', 'center', 'pixel')
-    for j, line in enumerate(c['desc']):
-        say(line, cx, cy - 40 - j * 22, 16, 'w' if selected else 'g', 'center', 'pixel')
+    if c['name']:
+        say(c['name'], cx, cy - 4, 24, 'y' if selected else 'w', 'center', 'pixel')
+        for j, line in enumerate(c['desc']):
+            say(line, cx, cy - 40 - j * 22, 16, 'w' if selected else 'g', 'center', 'pixel')
+    else:                                                        # 이름 없는 카드(특별 카드): 효과를 이름 자리에 크게
+        for j, line in enumerate(c['desc']):
+            say(line, cx, cy - 4 - j * 30, 20, 'y' if selected else 'w', 'center', 'pixel')
     if c['max'] > 1:
         draw_level(c, cx, y1 + 58)
         lv = server.up.get(c['id'], 0)

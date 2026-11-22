@@ -71,21 +71,23 @@ def draw():
 
 def draw_intro(intro):
     """새로운 적 소개 (화면 아래 가운데, 무대처럼): 아래쪽을 어둡게 깔아 맵과 나누고, 빛 원 위에 적 그림을 크게 세우고,
-    오른쪽에 금색 선 + '새로운 적' + 설명. 처음 0.4초 동안 아래에서 떠오름 (맵의 진짜 적과는 상관없는 그림)"""
+    오른쪽에 금색 선 + '새로운 적' + 설명 (맵의 진짜 적과는 상관없는 그림).
+    적마다 그림 너비가 달라서, 그림 오른쪽 끝이 금색 선에서 늘 같은 거리에 오도록 적 위치를 정함"""
     row, lines = intro
-    k = 1.0
-    k = k * k * (3 - 2 * k)                                      # 부드럽게 떠오름 (0 → 1)
-    rise = (1 - k) * 30
     box('shade', 0, 0, W, 150, 0.8)                              # 아래쪽 무대 (맵과 분리)
-    x, y = W / 2 - 130, 52 - rise                                # 적 발 위치
-    img_draw('glow_l', x, y, 190, 50, 0.35 * k)                  # 발밑 빛 원
-    img_draw('glow_l', x, y, 110, 28, 0.5 * k)
+    tx, y = W / 2 - 40, 52                                       # 금색 선 위치, 적 발 높이
     img = enemy.Enemy.image
+    h = min(enemy.ENEMY_PX[row] * 4, 96)                         # 게임 속 크기의 2배 (큰 그림자는 조금 작게)
+    w = h
+    if img and img.frames.get((0, row)):                         # 실제로 그려지는 그림 너비 (도트라 정수 배)
+        k = max(1, round(h / img.row_h[row]))
+        w = img.frames[(0, row)][2] * k
+    x = tx - 24 - w / 2                                          # 그림 오른쪽 끝을 금색 선에서 24px 떨어지게
+    img_draw('glow_l', x, y, 190, 50, 0.35)                      # 발밑 빛 원
+    img_draw('glow_l', x, y, 110, 28, 0.5)
     if img:
-        h = min(enemy.ENEMY_PX[row] * 4, 96)                     # 게임 속 크기의 2배 (큰 그림자는 조금 작게)
-        img.draw(int(clock * 6) % 4, row, x, y, h, alpha=k)
-    tx = x + 90
-    box('px_gold', tx, 40, tx + 2, 118, 0.7 * k)                 # 금색 세로선
+        img.draw(int(clock * 6) % 4, row, x, y, h)
+    box('px_gold', tx, 40, tx + 2, 118, 0.7)                     # 금색 세로선
     say('새로운 적', tx + 16, 102, 22, 'y', 'left', 'pixel')
     for j, line in enumerate(lines):
         say(line, tx + 16, 72 - j * 24, 16, 'p', 'left', 'pixel')

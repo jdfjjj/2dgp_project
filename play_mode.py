@@ -8,6 +8,7 @@ import darkness
 import level
 import mapgen
 import floors
+import record
 import server
 import items
 import hud
@@ -29,6 +30,7 @@ def start_floor():
     """지금 층(server.floor)을 새로 만듦: 랜덤 맵, 배경 테마, 출구, 적(층마다 늘어남), 빛 조각, 주인공
     (하트와 빛은 층마다 다시 채움). 층마다 달라지는 값은 floors.py"""
     game_world.clear()
+    record.reach(server.floor + 1)             # 이 층에 도착: 최고 기록이면 저장
     f = server.floor
     level.build(mapgen.gen_map(f))
     level.theme = floors.theme(f)

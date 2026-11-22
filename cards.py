@@ -15,13 +15,13 @@ NORMAL = [
     dict(id='soul', name='처치 보상', desc=['처치할 때 빛 +1'], icon='light', max=3, eff=[('kill_light', '+', 1)]),
 ]
 SPECIAL = [
-    dict(id='blade', name='빛의 칼날', desc=['사거리 +18', '공격 피해 +1'], icon='fan', max=1,
+    dict(id='blade', name='', desc=['사거리 +18', '공격 피해 +1'], icon='fan', max=1,
          eff=[('reach', '+', 18), ('dmg', '+', 1)]),
-    dict(id='vessel', name='깊은 빛 그릇', desc=['최대 빛 +12', '층 시작 빛 +4'], icon='light', max=1,
+    dict(id='vessel', name='', desc=['최대 빛 +12', '층마다 빛 +4'], icon='light', max=1,
          eff=[('light_cap', '+', 12), ('start_light', '+', 4)]),
-    dict(id='swift', name='날랜 손', desc=['공격·던지기', '대기시간 -25%'], icon='fan', max=1,
+    dict(id='swift', name='', desc=['공격·던지기', '대기시간 -25%'], icon='fan', max=1,
          eff=[('slash_cd', '*', 0.75), ('throw_cd', '*', 0.75)]),
-    dict(id='hunter', name='빛 사냥꾼', desc=['처치할 때 빛 +2', '던진 빛 +3초'], icon='light', max=1,
+    dict(id='hunter', name='', desc=['처치할 때 빛 +2', '던진 빛 +3초'], icon='light', max=1,
          eff=[('kill_light', '+', 2), ('orb_life', '+', 3)]),
 ]
 ALL = NORMAL + SPECIAL

@@ -44,11 +44,12 @@ def apply_upgrades():
 
 
 def new_run():
-    """새 판 시작: 시작 층(START_FLOOR, 보통 1층)부터, 강화 없음, 플레이 시간 0"""
-    global floor, play_time
+    """새 판 시작: 시작 층(START_FLOOR, 보통 1층)부터, 강화 없음, 플레이 시간 0, 빛은 처음 빛으로"""
+    global floor, play_time, light_t
     floor, play_time = game_settings.START_FLOOR, 0.0
     up.clear()
     apply_upgrades()
+    light_t = ST['start_light']
 
 
 def light_radius():
@@ -73,7 +74,7 @@ def reset_floor():
     """층을 새로 시작할 때: 빛을 채우고, 목록과 처치 수, 열쇠, 증원 시간을 비움"""
     global light_t, dead_t, enemies, orbs, pickups, kills, need, has_key, key, cleared, locked_t, ascend_t
     global spawn_t, spawn_cap
-    light_t = ST['start_light']
+    light_t = min(ST['light_cap'], light_t + ST['start_light'] - game_settings.START_LIGHT)   # 빛은 층을 넘어가도 이어짐 (층마다 빛 카드만큼 더)
     dead_t = 0.0
     enemies, orbs, pickups = [], [], []
     kills = need = 0
