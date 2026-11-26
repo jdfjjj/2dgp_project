@@ -86,7 +86,7 @@ VIEW_WALL_H = 2.0                # 맵 안쪽 벽 높이 (타일). 가장자리 
 # ─────────── 적 ───────────
 ENEMY_DEF = {                    # row: enemies.png 줄, walk/chase: 배회/추격 속도(km/h), r: 충돌 반지름
     'blob': dict(row=0, hp=1, walk=3.1, chase=5.3, r=10),
-    'thief': dict(row=2, hp=2, walk=3.1, chase=5.9, r=11),
+    'thief': dict(row=2, hp=2, walk=3.8, chase=6.6, r=11),
     'brute': dict(row=3, hp=3, walk=2.0, chase=3.5, r=14, armor=True),
 }
 DETECT_BASE = 95                 # 적이 알아채는 기본 거리 (px). 여기에 내 빛 반경의 절반을 더함

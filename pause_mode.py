@@ -1,9 +1,10 @@
 """일시정지: 게임 중 ESC. 게임 위에 push 해서 띄우고, 그동안 게임은 멈춤.
-계속하기(ESC) / 처음부터(R) / 메인 화면(Q). W/S·스페이스·엔터·클릭으로도 고름 (조작법은 4주차 2번에서 추가)"""
+계속하기(ESC) / 조작법(F1) / 처음부터(R) / 메인 화면(Q). W/S·스페이스·엔터·클릭으로도 고름"""
 import math
 
 from pico2d import (get_events, clear_canvas, update_canvas, SDL_QUIT, SDL_KEYDOWN, SDL_KEYUP,
-                    SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN, SDLK_ESCAPE, SDLK_SPACE, SDLK_RETURN, SDLK_r, SDLK_q)
+                    SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN, SDLK_ESCAPE, SDLK_SPACE, SDLK_RETURN, SDLK_r, SDLK_q,
+                    SDLK_F1)
 
 import game_settings
 from game_settings import W, H, HUD_Y
@@ -12,10 +13,11 @@ import server
 from draw_util import img_draw, box, say, draw_str, COLORS
 import play_mode
 import title_mode
+import help_mode
 
-MENU = ['계속하기', '처음부터', '메인 화면']
+MENU = ['계속하기', '조작법', '처음부터', '메인 화면']
 BTN_W, BTN_H, BTN_GAP = 260, 44, 60           # 버튼 크기, 버튼 사이 간격 (px)
-BTN_Y = HUD_Y / 2 + 30                        # 첫 버튼 높이
+BTN_Y = HUD_Y / 2 + 85                        # 첫 버튼 높이
 sel = 0
 clock = 0.0
 
@@ -38,7 +40,10 @@ def resume():
 
 
 def go(name):
-    """메뉴 실행: 계속하기는 그냥 닫고, 처음부터·메인 화면은 일시정지를 닫은 뒤 화면을 바꿈"""
+    """메뉴 실행: 조작법은 일시정지 위에 띄우고, 계속하기는 그냥 닫고, 처음부터·메인 화면은 일시정지를 닫은 뒤 화면을 바꿈"""
+    if name == '조작법':
+        game_framework.push_mode(help_mode)
+        return
     game_framework.pop_mode()
     if name == '처음부터':
         game_framework.change_mode(play_mode)
@@ -56,6 +61,9 @@ def handle_events():
         elif e.type == SDL_KEYDOWN:
             if e.key == SDLK_ESCAPE:
                 go('계속하기')
+                return
+            if e.key == SDLK_F1:
+                go('조작법')
                 return
             if e.key == SDLK_r:
                 go('처음부터')
@@ -92,7 +100,7 @@ def draw():
     say('일시정지', W / 2, BTN_Y + 90, 32, 'l', 'center', 'pixel')
     for i, label in enumerate(MENU):
         draw_button(label, W / 2, BTN_Y - i * BTN_GAP, i == sel)
-    say('ESC 계속하기  ·  R 처음부터  ·  Q 메인 화면', W / 2, 40, 16, 'g', 'center', 'pixel')
+    say('ESC 계속하기  ·  F1 조작법  ·  R 처음부터  ·  Q 메인 화면', W / 2, 40, 16, 'g', 'center', 'pixel')
     update_canvas()
 
 

@@ -1,4 +1,4 @@
-from pico2d import get_events, clear_canvas, update_canvas, SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE
+from pico2d import get_events, clear_canvas, update_canvas, SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE, SDLK_F1
 
 import game_settings
 from game_settings import W, H
@@ -19,6 +19,7 @@ import title_mode
 import gameover_mode
 import ready_mode
 import pause_mode
+import help_mode
 import upgrade_mode
 
 
@@ -90,6 +91,10 @@ def handle_events():
             game_framework.quit()
         elif e.type == SDL_KEYDOWN and e.key == SDLK_ESCAPE:
             game_framework.push_mode(pause_mode)     # ESC: 일시정지 (게임 위에 띄우고 게임은 멈춤)
+            return
+        elif e.type == SDL_KEYDOWN and e.key == SDLK_F1:
+            game_framework.push_mode(help_mode)      # F1: 조작법 (게임 위에 띄우고 게임은 멈춤)
+            return
         else:
             server.player.handle_event(e)
 

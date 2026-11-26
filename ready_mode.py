@@ -82,7 +82,7 @@ def draw_intro(intro):
     if img and img.frames.get((0, row)):                         # 실제로 그려지는 그림 너비 (도트라 정수 배)
         k = max(1, round(h / img.row_h[row]))
         w = img.frames[(0, row)][2] * k
-    x = tx - 24 - w / 2                                          # 그림 오른쪽 끝을 금색 선에서 24px 떨어지게
+    x = tx - 24 - w / 2 - (12 if row == 2 else 0)                # 그림 오른쪽 끝을 금색 선에서 24px 떨어지게 (빛 도둑은 12px 더 왼쪽)
     img_draw('glow_l', x, y, 190, 50, 0.35)                      # 발밑 빛 원
     img_draw('glow_l', x, y, 110, 28, 0.5)
     if img:
