@@ -18,6 +18,7 @@ from draw_util import box
 import title_mode
 import gameover_mode
 import ready_mode
+import pause_mode
 import upgrade_mode
 
 
@@ -88,7 +89,7 @@ def handle_events():
         if e.type == SDL_QUIT:
             game_framework.quit()
         elif e.type == SDL_KEYDOWN and e.key == SDLK_ESCAPE:
-            game_framework.change_mode(title_mode)
+            game_framework.push_mode(pause_mode)     # ESC: 일시정지 (게임 위에 띄우고 게임은 멈춤)
         else:
             server.player.handle_event(e)
 
