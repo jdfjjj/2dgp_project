@@ -78,7 +78,7 @@ def draw():
     box('shade', 0, cy - 115, W, cy + 105, 0.6)                  # 글자 뒤 어두운 띠
     f = server.floor
     say('%d층 - %s' % (f + 1, floors.KIND_NAME[floors.kind(f)]), W / 2, cy + 66, 36, 'l', 'center', 'pixel')
-    say('적 %d마리 처치 -> 탈출' % server.need, W / 2, cy + 12, 20, 'w', 'center', 'pixel')
+    say('적 %d마리를 처치하세요' % server.need, W / 2, cy + 12, 20, 'w', 'center', 'pixel')
     say(str(math.ceil(game_settings.READY_TIME - clock)), W / 2, cy - 62, 56, 'y', 'center', 'pixel')
     intro = INTRO.get(f)
     if intro:
