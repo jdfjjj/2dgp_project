@@ -11,6 +11,8 @@ except ImportError:
 
 VTX = struct.Struct('<ffBBBBff')                   # SDL_Vertex 하나 (위치 x, y, 색 r, g, b, a, 그림 좌표 u, v)
 _grid = None                                       # 어둠 격자 삼각형 번호 (한 번만 만듦)
+ASC_LIGHT_END = 0.6                                # 출구 계단을 이만큼(0~1) 올라가면 주인공 빛이 다 꺼짐
+ASC_BLACK = (0.35, 0.85)                           # 출구 계단에서 화면이 검게 덮이기 시작하는 곳, 완전히 검어지는 곳 (0~1)
 
 import game_framework
 import game_settings
@@ -68,7 +70,8 @@ class Darkness:
     def draw(self):
         p = server.player
         t = self.clock
-        rad = server.light_radius() * (1 + 0.02 * math.sin(t * 9))       # 빛이 살짝 일렁임
+        asc = server.ascend_progress() if server.ascend_t > 0 else (1.0 if server.cleared else 0.0)   # 출구 계단을 올라간 정도 (다 올라가면 1, 아래 열쇠의 k 와 겹치지 않게 asc)
+        rad = server.light_radius() * (1 + 0.02 * math.sin(t * 9)) * max(0.02, 1 - asc / ASC_LIGHT_END)   # 빛이 살짝 일렁임, 계단을 오르면 점점 꺼짐
         lights = ([(p.x, p.y + 20, rad)] + [o.light() for o in server.orbs] +
                   [(e.x, e.y + 10, game_settings.THIEF_LIGHT) for e in server.enemies if e.carry > 0])
         if game_settings.PERSPECTIVE:                                     # 원근 시점: 어둠은 화면 기준으로
@@ -102,3 +105,8 @@ class Darkness:
         for e in server.enemies:                                          # 내려찍기 경고 원, 적 눈빛과 !, ?
             e.draw_warn()
             e.draw_mark()
+        if asc > ASC_BLACK[0]:                                            # 출구 계단: 화면이 점점 검게 덮이며 주인공도 어둠 속으로 사라짐
+            a = min(1.0, (asc - ASC_BLACK[0]) / (ASC_BLACK[1] - ASC_BLACK[0]))
+            sdl2.SDL_SetRenderDrawBlendMode(_pc.renderer, sdl2.SDL_BLENDMODE_BLEND)
+            sdl2.SDL_SetRenderDrawColor(_pc.renderer, 0, 0, 0, int(255 * a))
+            sdl2.SDL_RenderFillRect(_pc.renderer, None)
