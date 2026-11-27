@@ -9,6 +9,7 @@ from draw_util import img_draw, box, say
 import play_mode
 import title_mode
 import record
+import sounds
 
 clock = 0.0
 
@@ -16,6 +17,7 @@ clock = 0.0
 def init():
     global clock
     clock = 0.0
+    sounds.music('over', loop=False)
 
 
 def finish():

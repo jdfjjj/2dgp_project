@@ -33,6 +33,7 @@ E = 0.01                                        # 타일 그림 가장자리를 
 UV = [(E, E), (1 - E, E), (1 - E, 1 - E), (E, 1 - E)]
 NO_UV = [(0, 0), (0, 0), (0, 0)]                # 그림 없이 색만 칠하는 삼각형
 PAD = 4                                         # 맵 바깥에 둘러 그릴 바위 두께 (칸): 가장자리에서도 빈 화면이 안 보이게
+VOID_FADE = 5                                   # 바깥 심연의 가장 먼 줄 수: 점점 검게 해서 끝이 일자로 끊겨 보이지 않게
 CUT_H = 0.35                                    # 맵 맨 아래 가장자리 벽 높이 (카메라 쪽이라 낮게)
 CLIFF = 2.5                                     # 탑 바깥 심연의 깊이 (타일): 맵 바깥은 바닥보다 이만큼 아래
 PARAPET = 0.4                                   # 맵 가장자리 낮은 돌 담 높이 (타일)
@@ -441,16 +442,19 @@ def draw_pits():
 
 def draw_void():
     """탑 바깥 심연: 맵 둘레를 바닥보다 CLIFF 만큼 아래에 일렁이는 어둠으로 깔기 (바닥보다 먼저 그림).
-    화면에 보일 수 있는 칸만 그리고, 꼭짓점 색은 한 번만 계산해서 이웃 칸이 같이 씀"""
+    맵 바깥 PAD 칸에서 멈추지 않고 화면에 보일 수 있는 끝까지 그리고, 가장 먼 VOID_FADE 줄은 점점 검게 함.
+    꼭짓점 색은 한 번만 계산해서 이웃 칸이 같이 씀"""
     b = Batch()
     d = -CLIFF
-    c0, c1, r0, r1 = view_range()
+    c0, c1 = int(cx) - VIEW_C, int(cx) + VIEW_C + 1
+    r0, r1 = int(cz) - VIEW_UP, int(cz) + VIEW_DOWN + 1
     cols = {}
 
     def at(x, z):
         k = (x, z)
         if k not in cols:
-            cols[k] = abyss_col(x, z)
+            f = max(0.0, min(1.0, (z - r0) / VOID_FADE))
+            cols[k] = tuple(v * f for v in abyss_col(x, z))
         return cols[k]
     for r in range(r0, r1):
         for c in range(c0, c1):

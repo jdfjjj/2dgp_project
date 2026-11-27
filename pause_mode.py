@@ -14,6 +14,7 @@ from draw_util import img_draw, box, say, draw_str, COLORS
 import play_mode
 import title_mode
 import help_mode
+import sounds
 
 MENU = ['계속하기', '게임 방법', '처음부터', '메인 화면']
 BTN_W, BTN_H, BTN_GAP = 260, 44, 60           # 버튼 크기, 버튼 사이 간격 (px)
@@ -41,6 +42,7 @@ def resume():
 
 def go(name):
     """메뉴 실행: 게임 방법은 일시정지 위에 띄우고, 계속하기는 그냥 닫고, 처음부터·메인 화면은 일시정지를 닫은 뒤 화면을 바꿈"""
+    sounds.play('ok')
     if name == '게임 방법':
         game_framework.push_mode(help_mode)
         return
@@ -73,8 +75,10 @@ def handle_events():
                 return
             if e.key in game_settings.KEY_UP:
                 sel = (sel - 1) % len(MENU)
+                sounds.play('ui')
             elif e.key in game_settings.KEY_DOWN:
                 sel = (sel + 1) % len(MENU)
+                sounds.play('ui')
             elif e.key in (SDLK_SPACE, SDLK_RETURN):
                 go(MENU[sel])
                 return
@@ -82,6 +86,8 @@ def handle_events():
             mx, my = e.x, H - 1 - e.y
             for i in range(len(MENU)):
                 if abs(mx - W / 2) < BTN_W / 2 and abs(my - (BTN_Y - i * BTN_GAP)) < BTN_H / 2:
+                    if sel != i:
+                        sounds.play('ui')                # 다른 버튼으로 옮길 때만
                     sel = i
                     if e.type == SDL_MOUSEBUTTONDOWN:
                         go(MENU[i])

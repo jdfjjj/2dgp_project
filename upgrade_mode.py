@@ -15,6 +15,7 @@ import player
 import art
 from draw_util import img_draw, box, say, IMG
 import play_mode
+import sounds
 
 CARD_W, CARD_H, CARD_GAP = 230, 320, 262      # 카드 크기, 카드 가운데 사이 간격 (px)
 picks = []                                    # 이번에 보여 주는 카드
@@ -29,6 +30,7 @@ def init():
     picks = cards.pick(server.up, special)
     sel = min(1, len(picks) - 1)
     clock = 0.0
+    sounds.play('card')                             # 카드가 펼쳐짐: 샤라랑
     if not picks:                                   # 고를 카드가 없으면 바로 다음 층
         game_framework.pop_mode()
 
@@ -53,6 +55,7 @@ def choose(i):
     """i번째 카드를 고름: 단계를 올리고 능력치를 다시 계산하고 다음 층으로. 골랐으면 True"""
     if clock < 0.4 or not (0 <= i < len(picks)):      # 출구에 닿을 때 누르던 키로 바로 고르지 않게
         return False
+    sounds.play('ok')
     c = picks[i]
     server.up[c['id']] = server.up.get(c['id'], 0) + 1
     server.apply_upgrades()
@@ -68,8 +71,10 @@ def handle_events():
         elif e.type == SDL_KEYDOWN:
             if e.key in game_settings.KEY_LEFT:
                 sel = (sel - 1) % len(picks)
+                sounds.play('ui')
             elif e.key in game_settings.KEY_RIGHT:
                 sel = (sel + 1) % len(picks)
+                sounds.play('ui')
             elif e.key in (SDLK_SPACE, SDLK_RETURN):
                 if choose(sel):
                     return                              # 고르면 남은 입력은 버림 (두 번 고르지 않게)
@@ -81,6 +86,8 @@ def handle_events():
             for i in range(len(picks)):
                 cx, cy = card_pos(i)
                 if abs(mx - cx) < CARD_W / 2 and abs(my - cy) < CARD_H / 2:
+                    if sel != i:
+                        sounds.play('ui')                # 다른 카드로 옮길 때만
                     sel = i
                     if e.type == SDL_MOUSEBUTTONDOWN and choose(i):
                         return

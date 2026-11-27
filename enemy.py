@@ -7,6 +7,7 @@ import game_settings
 import level
 import server
 import sheet
+import sounds
 from draw_util import img_draw, say, box
 
 ENEMY_PX = {0: 16, 1: 16, 2: 20, 3: 30, 4: 44}   # 적 종류(줄)마다 도트 키. 화면에는 2배로 그림
@@ -53,6 +54,7 @@ class Enemy:
         self.slam_cd = 0.0                       # 다음 내려찍기까지 남은 시간
         self.trap_cd = 0.0                       # 바닥 가시에 다시 다치기까지 남은 시간
         self.seek = False                        # 어슬렁거리며 주인공 쪽으로 가는 중인지
+        self.step_t = random.random() * 0.4      # 다음 발소리까지 남은 시간 (적마다 어긋나게)
         self.pick_wander()
 
     def feet(self):
@@ -159,6 +161,8 @@ class Enemy:
     # ── 발견하고 쫓아오기 ──
     def show_mark(self, mark):
         self.mark, self.mark_t = mark, MARK_TIME
+        if mark == '!':
+            sounds.play_at('alert', self.x, self.y, 400)   # 알아챔 (가까울수록 크게)
 
     def sees(self, p):
         d = math.hypot(p.x - self.x, p.y - self.y)
@@ -237,6 +241,7 @@ class Enemy:
         if self.armor and self.update_slam(dt, p):
             return
         self.frame = (self.frame + 6 * dt) % 4
+        self.footstep(dt)
         if self.state == 'wander':
             self.wander(dt)
             if self.sees(p):
@@ -247,6 +252,22 @@ class Enemy:
             self.flee(dt, p)
         else:
             self.chase(dt, p)
+
+    def footstep(self, dt):
+        """쫓아오거나 달아나는 적의 발소리: 주인공에게 가까울수록 크게.
+        그림자는 물컹한 뿍뿍, 빛 도둑은 가볍고 빠른 톡톡, 큰 그림자는 무겁고 느린 쿵쿵"""
+        if self.state not in ('chase', 'flee'):
+            return
+        self.step_t -= dt
+        if self.step_t > 0:
+            return
+        if self.armor:
+            self.step_t, name = 0.55, 'heavy'
+        elif self.kind == 'thief':
+            self.step_t, name = 0.2, 'tstep'
+        else:
+            self.step_t, name = 0.32, 'estep'
+        sounds.play_at(name, self.x, self.y, 320)
 
     # ── 그리기 ──
     def draw(self):

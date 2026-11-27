@@ -13,6 +13,7 @@ import sheet
 import play_mode
 import record
 import help_mode
+import sounds
 
 MENU = ['게임 시작', '게임 방법', '게임 종료']
 BTN_W, BTN_H, BTN_Y, BTN_GAP = 280, 44, 330, 62
@@ -38,6 +39,7 @@ def init():
     global clock, sel, hero, foes, icons
     clock = 0.0
     sel = 0
+    sounds.music('title')
     hero = sheet.load('player.png', 4, 8, pixel=58, groups=((0, 1, 2, 3), (4, 5), (6, 7)))
     foes = sheet.load('enemies_front.png', 4, 5, per_row=True, pixel=52,
                       groups=((3,), (0, 1, 2, 4)))   # 타이틀 전용 앞모습 (4번째 줄 큰 그림자)
@@ -57,6 +59,7 @@ def resume():
 
 
 def go():
+    sounds.play('ok')
     if sel == 0:
         game_framework.change_mode(play_mode)
     elif sel == 1:
@@ -73,8 +76,10 @@ def handle_events():
         elif e.type == SDL_KEYDOWN:
             if e.key in game_settings.KEY_UP:
                 sel = (sel - 1) % len(MENU)
+                sounds.play('ui')
             elif e.key in game_settings.KEY_DOWN:
                 sel = (sel + 1) % len(MENU)
+                sounds.play('ui')
             elif e.key in (SDLK_SPACE, SDLK_RETURN):
                 go()
             elif e.key == SDLK_ESCAPE:
@@ -83,6 +88,8 @@ def handle_events():
             mx, my = e.x, H - 1 - e.y
             for i in range(len(MENU)):
                 if abs(mx - W / 2) < BTN_W / 2 and abs(my - (BTN_Y - i * BTN_GAP)) < BTN_H / 2:
+                    if sel != i:
+                        sounds.play('ui')                # 다른 버튼으로 옮길 때만
                     sel = i
                     if e.type == SDL_MOUSEBUTTONDOWN:
                         go()

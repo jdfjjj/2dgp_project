@@ -9,6 +9,7 @@ import effects
 import items
 import floors
 import cards
+import sounds
 
 player = None
 enemies = []
@@ -88,6 +89,7 @@ def player_attack():
     ang = math.atan2(p.fy, p.fx)
     half = math.radians(ST['arc']) / 2
     effects.slash(p.x, p.y, ang, ST['reach'], ST['arc'])
+    sounds.play('atk')
     for e in enemies[:]:
         dx, dy = e.x - p.x, e.y - p.y
         d = math.hypot(dx, dy)
@@ -105,10 +107,12 @@ def hit_enemy(e, dmg, nx, ny):
     """적에게 피해. 큰 그림자는 빛을 맞아 금빛일 때만 베이고, 다 베이면 기본 그림자로 변함"""
     if e.armor and e.expose_t <= 0:
         effects.burst(e.x, e.y + 16, 'px_white', 6, 80)     # 튕겨 냄
+        sounds.play('block')
         e.knock(nx, ny)
         return
     e.hp -= dmg
     effects.flash(e.x, e.y + 18, 1, 64)                  # 타격 불꽃    
+    sounds.play('hit')
     effects.burst(e.x, e.y + 8, 'px_gold' if e.armor else 'px_lav', 8)
     if e.hp <= 0:
         if e.armor:
@@ -125,6 +129,7 @@ def shrink(e):
         enemies.remove(e)
         game_world.remove_object(e)
         effects.dying(e)                           # 큰 몸이 찌그러지며 사라짐
+        sounds.play('kill')
         effects.burst(e.x, e.y + 16, 'px_lav', 20, 200)
         effects.burst(e.x, e.y + 16, 'px_gold', 10, 140)
         small = e.__class__('blob', e.x, e.y)       # 같은 Enemy 클래스로 기본 그림자를 만듦
@@ -141,6 +146,7 @@ def kill(e):
         enemies.remove(e)
         game_world.remove_object(e)
         effects.dying(e)                           # 납작해지며 사라지는 모습
+        sounds.play('kill')
         effects.burst(e.x, e.y + 8, 'px_lav', 14, 160)
         effects.burst(e.x, e.y + 8, 'px_white', 6, 120)
         if e.carry > 0:
@@ -156,6 +162,7 @@ def player_throw():
     global light_t
     p = player
     light_t -= ST['throw_cost']
+    sounds.play('throw')
     hx, hy = p.hand()
     o = items.Orb(hx, hy, p.fx, p.fy)
     orbs.append(o)
@@ -169,9 +176,10 @@ def remove_orb(o):
 
 
 def orb_hit(e):
-    """빛 구슬에 맞은 적은 잠깐 기절"""
+    """빛 구슬에 맞은 적은 잠깐 기절 (큰 그림자는 금빛이 됨)"""
     e.stun(game_settings.STUN_TIME)
     effects.burst(e.x, e.y + 8, 'px_gold', 8)
+    sounds.play('gold' if e.armor else 'hit', 1.0 if e.armor else 0.6)
 
 
 def drop_light(x, y, value):
@@ -189,6 +197,7 @@ def drop_key(x, y):
     key = items.Key(x, y)
     game_world.add_object(key, game_world.LAYER_ITEM)
     effects.burst(x, y, 'px_gold', 16, 140)
+    sounds.play('keydrop')
 
 
 def pick_key():
@@ -198,6 +207,7 @@ def pick_key():
         game_world.remove_object(key)
         effects.burst(key.x, key.y, 'px_gold', 16, 140)
         key, has_key = None, True
+        sounds.play('key')
 
 
 def pick_light(pk):
@@ -206,6 +216,7 @@ def pick_light(pk):
         pickups.remove(pk)
         game_world.remove_object(pk)
         add_light(pk.value)
+        sounds.play('pick')
         effects.burst(pk.x, pk.y, 'px_gold', 10, 100)
         effects.text(player.x, player.y + 70, '+%d' % math.ceil(pk.value), 'y', icon='i_light')
 
@@ -217,6 +228,7 @@ def hurt_player(sx, sy, dmg=1):
     if p.invuln > 0 or p.hearts <= 0:
         return
     p.hearts -= dmg
+    sounds.play('hurt')
     p.invuln, p.hurt_t = game_settings.INVULN_TIME, game_settings.HURT_TIME
     dx, dy = p.x - sx, p.y - sy
     d = max(1.0, math.hypot(dx, dy))
@@ -226,6 +238,8 @@ def hurt_player(sx, sy, dmg=1):
     if p.hearts <= 0:
         p.hurt_t, p.view = 99.0, 'side'            # 쓰러진 모습 유지
         dead_t = game_settings.DEATH_DELAY
+        sounds.stop_music()                    # 쓰러지면 배경음을 끄고 낮게 가라앉는 소리 (게임 오버 화면에서 따따따딴)
+        sounds.play('die')
 
 
 def player_fall():
@@ -234,6 +248,7 @@ def player_fall():
     p = player
     effects.burst(p.x, p.y, 'px_lav', 12, 100)
     p.hearts -= 1
+    sounds.play('hurt')
     p.x, p.y = level.start
     p.kx = p.ky = 0.0
     p.invuln, p.hurt_t = game_settings.INVULN_TIME, game_settings.HURT_TIME
@@ -241,6 +256,8 @@ def player_fall():
     if p.hearts <= 0:
         p.hurt_t, p.view = 99.0, 'side'            # 쓰러진 모습 유지
         dead_t = game_settings.DEATH_DELAY
+        sounds.stop_music()                    # 쓰러지면 배경음을 끄고 낮게 가라앉는 소리 (게임 오버 화면에서 따따따딴)
+        sounds.play('die')
 
 
 def steal_light(e):
@@ -252,6 +269,7 @@ def steal_light(e):
         return
     light_t -= amount
     e.steal(amount)
+    sounds.play('steal')
     p.invuln = 0.6                                 # 연달아 뺏기지 않게 잠깐 무적
     effects.burst(p.x, p.y + 20, 'px_gold', 10, 120)
     effects.text(p.x, p.y + 70, '-%d' % math.ceil(amount), 'y', icon='i_light')
@@ -276,6 +294,7 @@ def check_contacts():
 def slam(e):
     """큰 그림자의 내려찍기: 빨간 원 안에 있으면 하트 2개"""
     effects.burst(e.x, e.y, 'px_red', 16, 180)
+    sounds.play('slam')
     p = player
     if math.hypot(p.x - e.x, p.y - e.y) < game_settings.SLAM_RADIUS:
         hurt_player(e.x, e.y, game_settings.SLAM_DMG)
@@ -328,7 +347,10 @@ def check_exit(dt):
         return
     if has_key:
         ascend_t = game_settings.ASCEND_TIME
+        sounds.play('door')
+        sounds.stop_music(1200)
         p.kx = p.ky = 0.0
     elif locked_t <= 0:
         locked_t = 1.2
+        sounds.play('lock')
         effects.text(p.x, p.y + 70, '잠김 %d/%d' % (min(kills, need), need), 'g', 18)

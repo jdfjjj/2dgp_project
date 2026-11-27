@@ -20,6 +20,7 @@ import gameover_mode
 import ready_mode
 import pause_mode
 import help_mode
+import sounds
 import upgrade_mode
 
 

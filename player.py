@@ -11,6 +11,7 @@ import server
 import sheet
 import draw_util
 import art
+import sounds
 from draw_util import img_draw, IMG
 
 Flash_TIME = 0.3                 # 베기 궤적 이펙트 시간 (effects.Flash.TIME 과 같게): 이 동안 부채꼴을 숨김

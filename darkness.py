@@ -92,6 +92,13 @@ class Darkness:
             img_draw('i_key', p.x, p.feet() + 82 + math.sin(t * 4) * 3, 22, 10)
             ex, ey = level.exit_pos
             img_draw('glow_y', ex, ey + 8, 90, 90, 0.2 + 0.15 * math.sin(t * 3))
+        if server.key:                                                    # 떨어진 열쇠: 어둠 속·벽 뒤에서도 보이게 (아이템 그림과 같은 자리에 겹쳐 그림)
+            k = server.key
+            bob = math.sin(k.clock * 3) * 2                               # items.Key.draw 와 같은 흔들림 (두 개로 보이지 않게)
+            pulse = 0.5 + 0.5 * math.sin(t * 4)
+            img_draw('glow_y', k.x, k.y + 70, 26, 170, 0.25 + 0.15 * pulse)   # 위로 솟는 빛 기둥
+            img_draw('glow_y', k.x, k.y + bob, 80, 80, 0.35 + 0.15 * pulse)
+            img_draw('i_key', k.x, k.y + bob, 22, 10)
         for e in server.enemies:                                          # 내려찍기 경고 원, 적 눈빛과 !, ?
             e.draw_warn()
             e.draw_mark()

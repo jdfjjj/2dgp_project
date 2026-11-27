@@ -41,6 +41,11 @@ def draw_goal(y):
         img_draw('glow_y', x, y, 44, 44, 0.5)
         img_draw('i_key', x, y, 33, 15)
         return
+    if server.key:                                   # 열쇠가 떨어졌는데 아직 안 주움: 열쇠 그림이 깜빡임
+        a = 0.5 + 0.5 * math.sin(server.play_time * 6)
+        img_draw('glow_y', x, y, 50, 50, 0.3 + 0.4 * a)
+        img_draw('i_key', x, y, 33, 15, 0.5 + 0.5 * a)
+        return
     img = enemy.Enemy.image
     n = server.need
     x0 = x - (n - 1) * 12.5

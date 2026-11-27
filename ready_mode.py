@@ -12,17 +12,25 @@ import floors
 import enemy
 from draw_util import box, say, img_draw
 import play_mode
+import sounds
 
 INTRO = {                        # 이 층(0부터)에서 처음 나오는 적: (enemies.png 줄, 설명 두 줄)
     2: (2, ['닿으면 빛을 훔쳐 달아나요', '처치하면 돌려받아요']),
     3: (3, ['빛으로 맞혀야 공격할 수 있어요', '세 번 베면 작아져요']),
 }
 clock = 0.0
+last = 0
+intro_wait = -1
 
 
 def init():
-    global clock
+    global clock, last, intro_wait
     clock = 0.0
+    intro_wait = -1
+    last = 0
+    sounds.stop_music()                         # 3, 2, 1 이 뜨면 배경음 바로 끊김
+    if INTRO.get(server.floor):
+        intro_wait = 0.35   # 적이 다 올라온 순간에 소리
 
 
 def finish():
@@ -46,9 +54,18 @@ def handle_events():
 
 
 def update():
-    global clock
+    global clock, last, intro_wait
     clock += game_framework.frame_time
+    if intro_wait >= 0 and clock >= intro_wait:
+        intro_wait = -1
+        sounds.play('intro')
+    n = math.ceil(game_settings.READY_TIME - clock)
+    if 0 < n != last:                           # 숫자가 바뀔 때마다 (3, 2, 1) 똑
+        last = n
+        sounds.play('tick')
     if clock >= game_settings.READY_TIME:
+        sounds.play('go')                       # 시작: 띵— 하고 게임 곡
+        sounds.music('play', fade=800)
         game_framework.pop_mode()
 
 
@@ -72,22 +89,28 @@ def draw():
 def draw_intro(intro):
     """새로운 적 소개 (화면 아래 가운데, 무대처럼): 아래쪽을 어둡게 깔아 맵과 나누고, 빛 원 위에 적 그림을 크게 세우고,
     오른쪽에 금색 선 + '새로운 적' + 설명 (맵의 진짜 적과는 상관없는 그림).
-    적마다 그림 너비가 달라서, 그림 오른쪽 끝이 금색 선에서 늘 같은 거리에 오도록 적 위치를 정함"""
+    처음 0.35초 동안 무대·적·글자가 함께 화면 아래에서 올라옴.
+    적마다 그림 크기가 달라서, 그림 오른쪽 끝은 금색 선에서 늘 GAP 만큼, 그림 가운데 높이는 글자 묶음 가운데에 맞춤"""
     row, lines = intro
-    box('shade', 0, 0, W, 150, 0.8)                              # 아래쪽 무대 (맵과 분리)
-    tx, y = W / 2 - 40, 52                                       # 금색 선 위치, 적 발 높이
+    k = min(1.0, clock / 0.35)
+    oy = -(1 - k * k * (3 - 2 * k)) * 160                     # 아래에서 올라오는 만큼 (0이면 제자리)
+    GAP = 28                                                 # 그림 오른쪽 끝과 금색 선 사이 (px)
+    box('shade', 0, 0, W, 150 + oy, 0.8)                     # 아래쪽 무대 (맵과 분리)
+    tx = W / 2 - 40                                          # 금색 선 위치
+    mid = 78 + oy                                            # 글자 묶음('새로운 적' + 설명 두 줄)의 가운데 높이
     img = enemy.Enemy.image
     h = min(enemy.ENEMY_PX[row] * 4, 96)                         # 게임 속 크기의 2배 (큰 그림자는 조금 작게)
-    w = h
-    if img and img.frames.get((0, row)):                         # 실제로 그려지는 그림 너비 (도트라 정수 배)
-        k = max(1, round(h / img.row_h[row]))
-        w = img.frames[(0, row)][2] * k
-    x = tx - 24 - w / 2 - (12 if row == 2 else 0)                # 그림 오른쪽 끝을 금색 선에서 24px 떨어지게 (빛 도둑은 12px 더 왼쪽)
-    img_draw('glow_l', x, y, 190, 50, 0.35)                      # 발밑 빛 원
+    w = dh = h
+    if img and img.frames.get((0, row)):                     # 실제로 그려지는 그림 크기 (도트라 정수 배)
+        kk = max(1, round(h / img.row_h[row]))
+        w, dh = img.frames[(0, row)][2] * kk, img.frames[(0, row)][3] * kk
+    x = tx - GAP - w / 2 - {2: 12, 3: 26}.get(row, 0)        # 빛 도둑 12, 큰 그림자 26 만큼 왼쪽으로
+    y = mid - dh / 2                                         # 그림 가운데를 글자 묶음 가운데에 (y 는 발 높이)
+    img_draw('glow_l', x, y, 190, 50, 0.35)                  # 발밑 빛 원
     img_draw('glow_l', x, y, 110, 28, 0.5)
     if img:
         img.draw(int(clock * 6) % 4, row, x, y, h)
-    box('px_gold', tx, 40, tx + 2, 118, 0.7)                     # 금색 세로선
-    say('새로운 적', tx + 16, 102, 22, 'y', 'left', 'pixel')
+    box('px_gold', tx, 40 + oy, tx + 2, 118 + oy, 0.7)       # 금색 세로선
+    say('새로운 적', tx + 16, 102 + oy, 22, 'y', 'left', 'pixel')
     for j, line in enumerate(lines):
-        say(line, tx + 16, 72 - j * 24, 16, 'p', 'left', 'pixel')
+        say(line, tx + 16, 72 + oy - j * 24, 16, 'p', 'left', 'pixel')
