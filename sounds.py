@@ -22,7 +22,7 @@ TONE_SOFT = 0.35                 # 효과음을 부드럽게 거르는 정도 (�
 MUSIC_VOL = 0.45                 # 배경음 크기 (0~1)
 VOL = {                          # 효과음마다 기본 크기 (0~1)
     'step': 0.25, 'estep': 0.45, 'tstep': 0.4, 'heavy': 0.75, 'atk': 0.6, 'hit': 0.6, 'block': 0.5,
-    'throw': 0.5, 'land': 0.45, 'kill': 0.6, 'pick': 0.55, 'key': 0.6, 'keydrop': 0.85, 'gold': 0.55,
+    'throw': 0.5, 'land': 0.45, 'kill': 0.6, 'pick': 0.55, 'key': 0.6, 'keydrop': 1.0, 'gold': 0.55,
     'door': 0.65, 'lock': 0.65, 'hurt': 0.8, 'slam': 0.85, 'alert': 0.45, 'steal': 0.55, 'ui': 0.45,
     'ok': 0.5, 'tick': 0.6, 'go': 0.6, 'intro': 0.6, 'die': 0.7, 'card': 0.9,
 }

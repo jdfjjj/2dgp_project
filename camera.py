@@ -50,6 +50,7 @@ STAIR_STEPS = 9                                 # 출구 계단 칸 수 (계단 
 STAIR_TOP_W = 2.2                               # 위쪽 출구 계단 그림 너비 (타일)
 STAIR_SHADE = 0.6                               # 출구 계단 밝기: 0.6 = 벽 윗면과 같게, 1.0 = 바닥과 같게 (층 테마 색·보랏빛 조명도 같이 입힘)
 STAIR_SIDE_Z = 0.55                             # 옆 계단 그림 바닥을 담 틈 칸의 어디에 맞출지 (0 = 위쪽 끝, 1 = 아래쪽 끝)
+STAIR_FADE = 0.4                                # 위쪽 출구 계단 그림의 위쪽 이만큼(비율)은 위로 갈수록 투명하게 (계단 끝이 심연 속으로 사라지게)
 TRIM_LOCK, TRIM_OPEN, TRIM_W = (190, 150, 255), (255, 215, 120), 0.07   # 출구 테두리 색 (잠김, 열림), 두께 (타일)
 WOOD, BAND, LID = (122, 86, 64), (72, 68, 84), (138, 100, 74)   # 나무통 색: 몸통, 쇠테, 뚜껑
 BARREL_LID = 0.25                               # AI 나무통 그림에서 위쪽 뚜껑 부분 비율 (몸통에는 그 아래만 감쌈)
@@ -587,7 +588,8 @@ def draw_stairs(c, r):
 
 def draw_exit_sprite(c, r):
     """출구 계단 (AI 그림): 위쪽 담 틈 칸(E)의 맵 쪽 끝에서 화면 위로 세워 그림 (계단이 틈 칸을 덮음).
-    잠기면 계단 아래 쇠창살 그림, 열쇠를 들면 열린 그림. 층 테마 색·보랏빛 조명을 STAIR_SHADE 밝기로 입힘"""
+    잠기면 계단 아래 쇠창살 그림, 열쇠를 들면 열린 그림. 층 테마 색·보랏빛 조명을 STAIR_SHADE 밝기로 입힘.
+    위쪽 STAIR_FADE 만큼은 위로 갈수록 투명해져서 계단 끝이 보이지 않고 심연 속으로 사라짐"""
     if not art.stairs_ok:
         return
     img = IMG['a_stair%d' % (1 if server.has_key else 0)]
@@ -595,9 +597,19 @@ def draw_exit_sprite(c, r):
     h = w * img.h / img.w
     sx, sy, k = project((c + 0.5) * TILE, HUD_Y - (r + 1) * TILE)
     t = TINTS[level.theme % len(TINTS)] if art.ok and AI_TILES else (1.0, 1.0, 1.0)
-    sdl2.SDL_SetTextureColorMod(img.texture, *(int(255 * STAIR_SHADE * a * b) for a, b in zip(AMBIENT, t)))
-    img.composite_draw(0, '', sx + OFF[0], sy + h * k / 2 + OFF[1], w * k, h * k)
-    sdl2.SDL_SetTextureColorMod(img.texture, 255, 255, 255)
+    rgb = [int(255 * STAIR_SHADE * a * b) for a, b in zip(AMBIENT, t)]
+    x1, x2 = sx - w * k / 2 + OFF[0], sx + w * k / 2 + OFF[0]
+    yb = H - sy - OFF[1]                                        # SDL 은 위에서 아래로 y 증가: 계단 아래쪽
+    yt = yb - h * k                                             # 계단 위쪽 끝
+    ym = yt + h * k * STAIR_FADE                                # 여기부터 위로 갈수록 투명해짐
+    pts = [(x1, yt, 0, 0.0, 0.0), (x2, yt, 0, 1.0, 0.0),
+           (x1, ym, 255, 0.0, STAIR_FADE), (x2, ym, 255, 1.0, STAIR_FADE),
+           (x1, yb, 255, 0.0, 1.0), (x2, yb, 255, 1.0, 1.0)]
+    data = b''.join([VTX.pack(x, y, rgb[0], rgb[1], rgb[2], a, u, v) for x, y, a, u, v in pts])
+    verts = (sdl2.SDL_Vertex * 6).from_buffer_copy(data)
+    idx = (ctypes.c_int * 12)(0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4)
+    sdl2.SDL_SetTextureBlendMode(img.texture, sdl2.SDL_BLENDMODE_BLEND)
+    sdl2.SDL_RenderGeometry(_pc.renderer, img.texture, verts, 6, idx, 12)
 
 def draw_side_gate(x, r):
     """옆 출구의 쇠창살: 담 틈 칸(r)을 담 줄 방향(위아래)으로 막는 창살. 세로 창살 6개 + 창끝 + 가로 받침 두 줄 (먼 쪽부터)"""
