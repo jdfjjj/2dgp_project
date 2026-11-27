@@ -1,5 +1,12 @@
 import os
-from pico2d import load_font
+from pico2d import load_font, Image
+from sdl2 import SDL_Color, SDL_CreateTextureFromSurface, SDL_FreeSurface
+from sdl2.sdlttf import TTF_RenderUTF8_Blended
+
+try:
+    from pico2d import pico2d as _pc               # pico2d 패키지 안의 실제 모듈 (renderer 가 여기 있음)
+except ImportError:
+    import pico2d as _pc
 
 import game_settings
 
@@ -86,6 +93,26 @@ def text_width(font, s, size):
     return len(s) * size * 0.6
 
 
+_texts = {}                      # (글꼴, 글자, 색) → 미리 만들어 둔 글자 그림 (매번 새로 만들고 지우지 않게: 빠르게)
+
+
+def text_image(font, s, col):
+    """글자 그림을 한 번만 만들어 두고 다시 씀 (pico2d 의 font.draw 는 그릴 때마다 새로 만들고 지워서 느림)"""
+    key = (id(font), s, col)
+    img = _texts.get(key)
+    if img is None:
+        if len(_texts) > 600:                       # 계속 바뀌는 글자(시간 등)로 너무 쌓이면 비움
+            _texts.clear()
+        surface = TTF_RenderUTF8_Blended(font.font, s.encode('utf-8'), SDL_Color(*col))
+        if not surface:
+            return None
+        texture = SDL_CreateTextureFromSurface(_pc.renderer, surface)
+        SDL_FreeSurface(surface)
+        img = Image(texture)
+        _texts[key] = img
+    return img
+
+
 def draw_str(s, x, y, size, align, layers, style):
     font = get_font(size, style)
     if font is None:
@@ -93,11 +120,15 @@ def draw_str(s, x, y, size, align, layers, style):
     if CAM:                                       # 원근 시점: 글자 위치만 투영 (글자 크기는 그대로)
         x, y, _ = CAM.project(x, y, LIFT)
     s = str(s)
+    if not s:
+        return
     if align != 'left':
         tw = text_width(font, s, size)
         x -= tw / 2 if align == 'center' else tw
     for dx, dy, col in layers:
-        font.draw(x + dx, y + dy, s, col)
+        img = text_image(font, s, col)
+        if img:
+            img.draw(x + dx + img.w / 2, y + dy)  # pico2d 의 font.draw 와 같은 자리에 그림
 
 
 def say(s, x, y, size=20, color='w', align='left', style='main'):

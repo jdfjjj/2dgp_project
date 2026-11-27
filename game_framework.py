@@ -50,7 +50,6 @@ def run(start_mode):
         stack[-1].handle_events()
         stack[-1].update()
         stack[-1].draw()
-        delay(0.004)                         # CPU를 너무 많이 쓰지 않게 잠깐 쉼
         now = time.time()
         frame_time = min(now - current_time, MAX_FRAME_TIME)
         current_time = now

@@ -6,6 +6,7 @@
 - 어둠은 화면 기준으로 그림 (빛 위치만 투영해서 넘겨줌)"""
 import math
 import ctypes
+import struct
 
 import sdl2
 import pico2d
@@ -24,6 +25,9 @@ except ImportError:
     _pc = pico2d
 
 TILT = math.radians(game_settings.VIEW_TILT)
+COS_T, SIN_T = math.cos(TILT), math.sin(TILT)   # 매번 계산하지 않게 미리 구해 둠 (빠르게)
+VIEW_C, VIEW_UP, VIEW_DOWN = 17, 16, 8          # 화면에 보일 수 있는 칸 범위: 카메라에서 좌우, 위(먼 쪽), 아래(가까운 쪽)
+VTX = struct.Struct('<ffBBBBff')                # SDL_Vertex 하나 (위치 x, y, 색 r, g, b, a, 그림 좌표 u, v) = 20바이트
 CENTER_Y = HUD_Y * 0.42                         # 주인공이 보이는 화면 높이 (맵 영역 가운데보다 조금 아래)
 E = 0.01                                        # 타일 그림 가장자리를 살짝 안쪽만 써서 이음매를 숨김
 UV = [(E, E), (1 - E, E), (1 - E, 1 - E), (E, 1 - E)]
@@ -91,13 +95,13 @@ def follow(p):
 
 def depth_of(tz, th):
     """카메라에서 앞쪽으로 얼마나 떨어져 있는지 (작을수록 가깝고 크게 보임)"""
-    return game_settings.VIEW_DIST + (cz - tz) * math.cos(TILT) - th * math.sin(TILT)
+    return game_settings.VIEW_DIST + (cz - tz) * COS_T - th * SIN_T
 
 
 def project_tile(tx, tz, th=0.0):
     """타일 좌표 (tx, tz, 높이 th) → 화면 좌표 (pico2d 기준: 아래에서 위로 y 증가), 타일 한 칸의 화면 크기(px)"""
     ppt = game_settings.VIEW_FOV / max(0.3, depth_of(tz, th))
-    up = th * math.cos(TILT) + (cz - tz) * math.sin(TILT)
+    up = th * COS_T + (cz - tz) * SIN_T
     return W / 2 + (tx - cx) * ppt, CENTER_Y + up * ppt, ppt
 
 
@@ -119,6 +123,18 @@ def screen_lights(lights):
         sx, sy, k = project(lx, ly)
         out.append((sx, sy, rad * k))
     return out
+
+
+def view_range():
+    """화면에 보일 수 있는 칸 범위 (c0, c1, r0, r1): 카메라 둘레만 계산해서 그리는 양을 줄임 (맵 바깥 PAD 칸까지)"""
+    return (max(-PAD, int(cx) - VIEW_C), min(COLS + PAD, int(cx) + VIEW_C + 1),
+            max(-PAD, int(cz) - VIEW_UP), min(ROWS + PAD, int(cz) + VIEW_DOWN + 1))
+
+
+def map_range():
+    """화면에 보일 수 있는 맵 안 칸 범위 (c0, c1, r0, r1)"""
+    c0, c1, r0, r1 = view_range()
+    return max(0, c0), min(COLS, c1), max(0, r0), min(ROWS, r1)
 
 
 def cell(c, r):
@@ -203,14 +219,19 @@ class Batch:
         self.v, self.i = [], []
 
     def poly(self, corners, uv, shades, tris):
-        """꼭짓점들(타일 좌표 tx, tz, th)을 투영해서 담음.
-        shades: 꼭짓점마다 밝기(0~1, AI 그림이면 층 테마 색으로 물듦) 또는 색 (r, g, b)"""
+        """꼭짓점들(타일 좌표 tx, tz, th)을 투영해서 담음 (깊이와 화면 위치를 한 번에 계산).
+        shades: 꼭짓점마다 밝기(0~1, AI 그림이면 층 테마 색으로 물듦) 또는 색 (r, g, b) / (r, g, b, a).
+        색은 여기서 0~255 정수로 만들어 둠 (draw 에서 바로 묶어 넘기게)"""
         pts = []
+        dist, fov = game_settings.VIEW_DIST, game_settings.VIEW_FOV
         for tx, tz, th in corners:
-            if depth_of(tz, th) < 0.3:
+            dz = cz - tz
+            depth = dist + dz * COS_T - th * SIN_T
+            if depth < 0.3:
                 return                                  # 카메라 뒤쪽은 그리지 않음
-            sx, sy, _ = project_tile(tx, tz, th)
-            pts.append((sx + OFF[0], H - sy - OFF[1]))  # SDL 은 위에서 아래로 y 증가
+            ppt = fov / depth
+            pts.append((W / 2 + (tx - cx) * ppt + OFF[0],
+                        H - CENTER_Y - (th * COS_T + dz * SIN_T) * ppt - OFF[1]))   # SDL 은 위에서 아래로 y 증가
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
         if max(xs) < 0 or min(xs) > W or max(ys) < 0 or min(ys) > H:
             return                                      # 화면 밖은 그리지 않음
@@ -218,8 +239,13 @@ class Batch:
              if art.ok and AI_TILES else (1.0, 1.0, 1.0))           # 층 테마 색 × 보랏빛 조명
         n = len(self.v)
         for (sx, sy), (u, v), s in zip(pts, uv, shades):
-            col = s if isinstance(s, tuple) else (255 * s * t[0], 255 * s * t[1], 255 * s * t[2])
-            self.v.append((sx, sy, col, u, v))
+            if isinstance(s, tuple):
+                r, g, b = (max(0, min(255, int(ch))) for ch in s[:3])
+                a = max(0, min(255, int(s[3]))) if len(s) > 3 else 255
+            else:
+                lv = 255 * max(0.0, min(1.0, s))
+                r, g, b, a = int(lv * t[0]), int(lv * t[1]), int(lv * t[2]), 255
+            self.v.append((sx, sy, r, g, b, a, u, v))
         self.i += [n + k for k in tris]
 
     def quad(self, corners, uv, shade):
@@ -228,21 +254,16 @@ class Batch:
         self.poly(corners, uv, shades, (0, 1, 2, 0, 2, 3))
 
     def draw(self, name=None):
-        """name: 입힐 그림 이름 (None 이면 꼭짓점 색만 칠함)"""
+        """name: 입힐 그림 이름 (None 이면 꼭짓점 색만 칠함). 꼭짓점을 바이트로 한꺼번에 묶어서 SDL 로 넘김 (빠르게)"""
         if not self.v:
             return
-        verts = (sdl2.SDL_Vertex * len(self.v))()
-        for k, (sx, sy, col, u, v) in enumerate(self.v):
-            vt = verts[k]
-            vt.position.x, vt.position.y = sx, sy
-            vt.color.r, vt.color.g, vt.color.b = (max(0, min(255, int(ch))) for ch in col[:3])
-            vt.color.a = max(0, min(255, int(col[3]))) if len(col) > 3 else 255   # 색에 네 번째 값이 있으면 투명도
-            vt.tex_coord.x, vt.tex_coord.y = u, v
+        n = len(self.v)
+        verts = (sdl2.SDL_Vertex * n).from_buffer_copy(b''.join([VTX.pack(*p) for p in self.v]))
         idx = (ctypes.c_int * len(self.i))(*self.i)
         tex = IMG[name].texture if name else None
         if tex is None:
             sdl2.SDL_SetRenderDrawBlendMode(_pc.renderer, sdl2.SDL_BLENDMODE_BLEND)
-        sdl2.SDL_RenderGeometry(_pc.renderer, tex, verts, len(self.v), idx, len(self.i))
+        sdl2.SDL_RenderGeometry(_pc.renderer, tex, verts, n, idx, len(self.i))
         self.v, self.i = [], []
 
 
@@ -314,8 +335,9 @@ def draw_spike_plates():
     img = IMG['a_spike0']
     w = PLATE_W * TILE
     h = w * img.h / img.w * PLATE_STRETCH
-    for r in range(ROWS):
-        for c in range(COLS):
+    c0, c1, r0, r1 = map_range()                    # 화면에 보일 수 있는 칸만
+    for r in range(r0, r1):
+        for c in range(c0, c1):
             if level.grid[r][c] != '^':
                 continue
             k = spike_rise(c, r)
@@ -400,8 +422,9 @@ def draw_pits():
     바닥보다 먼저 그려서, 앞쪽 바닥이 구덩이 안쪽을 자연스럽게 가리게 함"""
     bottom, walls = Batch(), Batch()
     d = -PIT_D
-    for r in range(ROWS):
-        for c in range(COLS):
+    c0, c1, r0, r1 = map_range()                    # 화면에 보일 수 있는 칸만
+    for r in range(r0, r1):
+        for c in range(c0, c1):
             if level.grid[r][c] != 'O':
                 continue
             bottom.quad([(c, r, d), (c + 1, r, d), (c + 1, r + 1, d), (c, r + 1, d)], UV, 0.15)
@@ -417,15 +440,24 @@ def draw_pits():
 
 
 def draw_void():
-    """탑 바깥 심연: 맵 둘레 PAD 칸을 바닥보다 CLIFF 만큼 아래에 일렁이는 어둠으로 깔기 (바닥보다 먼저 그림)"""
+    """탑 바깥 심연: 맵 둘레를 바닥보다 CLIFF 만큼 아래에 일렁이는 어둠으로 깔기 (바닥보다 먼저 그림).
+    화면에 보일 수 있는 칸만 그리고, 꼭짓점 색은 한 번만 계산해서 이웃 칸이 같이 씀"""
     b = Batch()
     d = -CLIFF
-    for r in range(-PAD, ROWS + PAD):
-        for c in range(-PAD, COLS + PAD):
+    c0, c1, r0, r1 = view_range()
+    cols = {}
+
+    def at(x, z):
+        k = (x, z)
+        if k not in cols:
+            cols[k] = abyss_col(x, z)
+        return cols[k]
+    for r in range(r0, r1):
+        for c in range(c0, c1):
             if not is_void(c, r):
                 continue
-            q = [(c, r, d), (c + 1, r, d), (c + 1, r + 1, d), (c, r + 1, d)]
-            b.quad(q, UV, [abyss_col(x, z) for x, z, _ in q])
+            b.quad([(c, r, d), (c + 1, r, d), (c + 1, r + 1, d), (c, r + 1, d)], UV,
+                   [at(c, r), at(c + 1, r), at(c + 1, r + 1), at(c, r + 1)])
     b.draw()
 
 
@@ -435,8 +467,9 @@ def draw_floor():
     draw_void()
     draw_pits()
     floors, holes = Group(), Batch()
-    for r in range(ROWS):
-        for c in range(COLS):
+    c0, c1, r0, r1 = map_range()                    # 화면에 보일 수 있는 칸만
+    for r in range(r0, r1):
+        for c in range(c0, c1):
             name = floor_name(c, r)
             if not name:
                 continue
@@ -640,9 +673,10 @@ class WallRow:
 
     def draw(self):
         r = self.r
-        if not 0 <= r < ROWS:
+        c0, c1, r0, r1 = map_range()
+        if not r0 <= r < r1:                        # 맵 바깥 줄이나 화면에 안 보이는 줄은 그리지 않음
             return
-        cols = sorted((c for c in range(COLS) if solid(c, r)), key=lambda c: -abs(c + 0.5 - cx))
+        cols = sorted((c for c in range(c0, c1) if solid(c, r)), key=lambda c: -abs(c + 0.5 - cx))
         faces, tops, abyss, steel = Group(), Group(), Batch(), Batch()   # 앞·옆면(돌), 담 윗면(돌), 벽 윗면(심연), 선·가시
         e = ABYSS_EDGE_W
         for c in cols:                                             # 화면 가운데에서 먼 벽부터
@@ -681,7 +715,7 @@ class WallRow:
         abyss.draw()
         steel.draw()                                               # 심연 가장자리 선, 옆으로 튀어나온 가시
         candles = decor()[1] if art.ok else []
-        for c in range(COLS):                                      # 나무통·기둥, 출구, 바닥 가시(도형), 촛대
+        for c in range(c0, c1):                                    # 나무통·기둥, 출구, 바닥 가시(도형), 촛대
             ch = level.grid[r][c]
             x, y = level.tile_center(c, r)
             if ch == 'B':

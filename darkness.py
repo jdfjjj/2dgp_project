@@ -1,4 +1,16 @@
 import math
+import struct
+import ctypes
+
+import sdl2
+
+try:
+    from pico2d import pico2d as _pc               # pico2d 패키지 안의 실제 모듈 (renderer 가 여기 있음)
+except ImportError:
+    import pico2d as _pc
+
+VTX = struct.Struct('<ffBBBBff')                   # SDL_Vertex 하나 (위치 x, y, 색 r, g, b, a, 그림 좌표 u, v)
+_grid = None                                       # 어둠 격자 삼각형 번호 (한 번만 만듦)
 
 import game_framework
 import game_settings
@@ -6,35 +18,40 @@ import server
 import level
 import draw_util
 import camera
-from game_settings import W, HUD_Y, CELL, LIGHT_CORE
-from draw_util import box, img_draw
+from game_settings import W, H, HUD_Y, CELL, LIGHT_CORE
+from draw_util import box, img_draw, OFF
 
 
 def draw_darkness(lights, squash=1.0):
-    """화면을 CELL 크기 칸으로 나눠서, 칸마다 빛들을 기준으로 어둠의 진하기를 정함.
+    """화면을 CELL 간격 격자로 나눠서, 격자 점마다 빛들을 기준으로 어둠의 진하기를 정하고
+    SDL_RenderGeometry 한 번으로 그림 (점 사이는 부드럽게 이어짐).
     lights: [(x, y, 반경), ...]  빛 가운데(LIGHT_CORE)는 완전히 밝고, 바깥으로 갈수록 빠르게 어두워짐.
     빛이 여러 개 겹치면 더 밝아짐. squash: 원근 시점에서 바닥의 빛이 세로로 눌려 보이는 비율"""
-    for gy in range(0, HUD_Y, CELL):
-        run = None                                   # 완전히 어두운 칸이 이어지는 시작 위치
-        for gx in range(0, W, CELL):
-            cx, cy = gx + CELL / 2, gy + CELL / 2
+    global _grid
+    cols, rows = W // CELL + 1, HUD_Y // CELL + 1
+    if _grid is None or _grid[0] != (cols, rows):     # 격자 삼각형 번호는 한 번만 만들어 둠
+        idx = []
+        for j in range(rows - 1):
+            for i in range(cols - 1):
+                k = j * cols + i
+                idx += (k, k + 1, k + cols + 1, k, k + cols + 1, k + cols)
+        _grid = ((cols, rows), (ctypes.c_int * len(idx))(*idx), len(idx))
+    out = []
+    for j in range(rows):
+        py = j * CELL
+        for i in range(cols):
+            px = i * CELL
             a = 1.0
             for lx, ly, rad in lights:
-                d = math.hypot(cx - lx, (cy - ly) / squash) / rad
+                d = math.hypot(px - lx, (py - ly) / squash) / rad
                 if d < 1.0:
                     t = max(0.0, (d - LIGHT_CORE) / (1 - LIGHT_CORE))
                     a *= t * t * (3 - 2 * t)
-            if a >= 0.999:                           # 완전히 어두운 칸은 모아서 한 번에 그림
-                if run is None:
-                    run = gx
-                continue
-            if run is not None:
-                box('dark', run, gy, gx, gy + CELL)
-                run = None
-            if a > 0.02:
-                box('dark', gx, gy, gx + CELL, gy + CELL, a)
-        if run is not None:
-            box('dark', run, gy, W, gy + CELL)
+            out.append(VTX.pack(px + OFF[0], H - py - OFF[1], 0, 0, 0, int(255 * a), 0.0, 0.0))   # SDL 은 위에서 아래로 y 증가
+    n = cols * rows
+    verts = (sdl2.SDL_Vertex * n).from_buffer_copy(b''.join(out))
+    sdl2.SDL_SetRenderDrawBlendMode(_pc.renderer, sdl2.SDL_BLENDMODE_BLEND)
+    sdl2.SDL_RenderGeometry(_pc.renderer, None, verts, n, _grid[1], _grid[2])
 
 
 class Darkness:
