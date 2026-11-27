@@ -14,7 +14,7 @@ import play_mode
 import record
 import help_mode
 
-MENU = ['게임 시작', '조작법', '게임 종료']
+MENU = ['게임 시작', '게임 방법', '게임 종료']
 BTN_W, BTN_H, BTN_Y, BTN_GAP = 280, 44, 330, 62
 
 _rng = random.Random(7)
@@ -60,7 +60,7 @@ def go():
     if sel == 0:
         game_framework.change_mode(play_mode)
     elif sel == 1:
-        game_framework.push_mode(help_mode)      # 조작법 화면 (닫으면 타이틀로)
+        game_framework.push_mode(help_mode)      # 게임 방법 화면 (닫으면 타이틀로)
     elif sel == 2:
         game_framework.quit()
 

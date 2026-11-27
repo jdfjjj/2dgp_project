@@ -9,7 +9,7 @@ NORMAL = [
     dict(id='power', name='공격력', desc=['공격 피해 +1'], icon='fan', max=1, eff=[('dmg', '+', 1)]),
     dict(id='tank', name='최대 빛', desc=['최대 빛 +6'], icon='light', max=4, eff=[('light_cap', '+', 6)]),
     dict(id='flare', name='빛 지속시간', desc=['던진 빛 +2초'], icon='light', max=4, eff=[('orb_life', '+', 2)]),
-    dict(id='eyes', name='시야', desc=['시야 +20', '(적도 빨리 알아챔)'], icon='light', max=3, eff=[('sight', '+', 20)]),
+    dict(id='eyes', name='시야', desc=['시야 +20', '적도 빨리 알아챔'], icon='light', max=3, eff=[('sight', '+', 20)]),
     dict(id='boots', name='이동 속도', desc=['이동 속도 +10%'], icon='hero', max=3, eff=[('speed', '*', 1.1)]),
     dict(id='cheap', name='빛 절약', desc=['빛 던지기 비용 -0.4'], icon='light', max=2, eff=[('throw_cost', '+', -0.4)]),
     dict(id='soul', name='처치 보상', desc=['처치할 때 빛 +1'], icon='light', max=3, eff=[('kill_light', '+', 1)]),

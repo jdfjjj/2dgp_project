@@ -1,4 +1,4 @@
-"""조작법 화면: 키 설명, 적 그림 + 체력 + 특징, 팁 3줄.
+"""게임 방법 화면: 키 설명, 적 그림 + 체력 + 특징, 팁 3줄.
 타이틀 메뉴·게임 중 F1·일시정지 메뉴에서 push 해서 띄우고, ESC·F1·스페이스·엔터·클릭으로 닫음 (pop)"""
 from pico2d import (get_events, clear_canvas, update_canvas, SDL_QUIT, SDL_KEYDOWN, SDL_KEYUP,
                     SDL_MOUSEBUTTONDOWN, SDLK_ESCAPE, SDLK_F1, SDLK_SPACE, SDLK_RETURN)
@@ -10,12 +10,12 @@ import sheet
 import enemy
 from draw_util import box, say
 
-KEYS = [('WASD', '이동'), ('클릭', '바라보는 쪽으로 부채꼴 공격'), ('스페이스', '빛 던지기 (빛을 조금 씀)'),
-        ('ESC', '일시정지'), ('F1', '조작법')]
+KEYS = [('WASD', '이동'), ('클릭', '바라보는 쪽으로 부채꼴 공격'), ('스페이스', '빛을 던져 앞을 밝힘'),
+        ('ESC', '일시정지'), ('F1', '게임 방법')]
 FOES = [                         # (enemies.png 줄, 체력, 설명 줄들). 적 이름은 쓰지 않고 그림으로 구분 (PRD 11.2)
     (0, 1, ['다가와서 부딪혀요']),
     (2, 2, ['닿으면 빛을 훔쳐 달아나요', '처치하면 돌려받아요']),
-    (3, 3, ['빛을 맞혀야 벨 수 있어요', '가까우면 내려찍어요 (하트 2)']),
+    (3, 3, ['빛을 맞혀야 벨 수 있어요', '가까우면 내려찍어요']),
 ]
 TIPS = ['빛이 많을수록 멀리 보이지만, 적도 멀리서 알아채요',
         '빛은 시간이 지나면 줄어요. 빛 조각을 줍거나 적을 처치하면 다시 차요',
@@ -64,7 +64,7 @@ def update():
 def draw():
     clear_canvas()
     box('dark', 0, 0, W, H)
-    say('조작법', W / 2, H - 56, 32, 'l', 'center', 'pixel')
+    say('게임 방법', W / 2, H - 56, 32, 'l', 'center', 'pixel')
     say('키', 90, 520, 20, 'y', 'left', 'pixel')
     for i, (key, desc) in enumerate(KEYS):                    # 키 모양 칸 + 설명
         y = 470 - i * 44
