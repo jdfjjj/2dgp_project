@@ -3,7 +3,7 @@
 import game_settings
 
 BOSS_EVERY = 5                   # 이 층마다 보스층 (5, 10, 15층). 보스는 4주차, 지금은 배경 테마만
-KIND_NAME = {'hunt': '사냥'}     # 층 종류 이름 (4주차에 정전·추적·보스 추가)
+KIND_NAME = {'hunt': '사냥', 'boss': '보스'}     # 층 종류 이름 (4주차에 정전·추적·보스 추가)
 
 
 def is_boss(f):
@@ -12,8 +12,8 @@ def is_boss(f):
 
 
 def kind(f):
-    """층 종류: 지금은 모두 사냥 (4주차: 3층부터 사냥/사냥/정전, 6층부터 사냥/추적/정전, 5층마다 보스)"""
-    return 'hunt'
+    """층 종류: 5층마다 보스, 나머지는 사냥 (7번: 3층부터 사냥/사냥/정전, 6층부터 사냥/추적/정전)"""
+    return 'boss' if is_boss(f) else 'hunt'
 
 
 def theme(f):
@@ -27,6 +27,8 @@ def enemy_kinds(f):
     """층 시작 때 놓을 적 목록.
     그림자 min(3 + f, 8) 중에서 2층부터 min(1 + f / 2, 4) 마리는 튀는 그림자,
     빛 도둑 3층부터 min(1 + (f - 2) / 2, 4), 큰 그림자 4층부터 min(1 + (f - 3) / 3, 3)"""
+    if is_boss(f):                                   # 보스층: 보스 + 그림자 둘 (증원 없음, 보스가 불러냄)
+        return ['boss'] + ['blob'] * 2
     shadows = min(3 + f, 8)
     hoppers = min(1 + f // 2, 4) if f >= 1 else 0
     thieves = min(1 + (f - 2) // 2, 4) if f >= 2 else 0

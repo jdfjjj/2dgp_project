@@ -11,6 +11,7 @@ BAR_W, BAR_H = 200, 12                   # 빛 게이지 크기 (화면 가운�
 BAR_TICKS = 10                           # 게이지를 나누는 칸 수
 LOW_LIGHT = 3.0                          # 빛이 이보다 적으면 게이지가 빨갛게 깜빡임 (빛 던지기 두 번쯤)
 BTN = 44                                 # 오른쪽 아래 공격·던지기 버튼 크기 (px)
+BOSS_CELLS = 9                           # 보스층 목표 칸 수 (보스 5 + 큰 그림자 3 + 그림자 1)
 
 
 def draw():
@@ -24,6 +25,8 @@ def draw():
     draw_floor((HUD_Y + H) / 2)
     draw_light_bar(HUD_Y + 19)
     draw_buttons()
+    if floors.is_boss(server.floor):
+        draw_boss_bar(W / 2, HUD_Y - 30)                             # 보스층: 정보창 바로 아래 게임 화면에 보스 게이지
 
 
 def draw_hearts(y):
@@ -46,6 +49,8 @@ def draw_goal(y):
         img_draw('glow_y', x, y, 50, 50, 0.3 + 0.4 * a)
         img_draw('i_key', x, y, 33, 15, 0.5 + 0.5 * a)
         return
+    if floors.is_boss(server.floor):                 # 보스층: 목표는 게임 화면 위쪽 보스 게이지로 (draw_boss_bar)
+        return
     img = enemy.Enemy.image
     n = server.need
     x0 = x - (n - 1) * 12.5
@@ -57,6 +62,28 @@ def draw_goal(y):
             img.draw(0, 0, xi, y - 10, 21, alpha=0.3 if done else 1.0)
         if done:
             img_draw('px_lav', xi, y, 3, 25, 1.0, -0.7)
+
+
+def draw_boss_bar(x, y):
+    """보스층: 게임 화면 맨 위 가운데(정보창 바로 아래)에 보스 얼굴 + 남은 칸 (보스 5 + 큰 그림자 3 + 그림자 1 = 9칸).
+    지금 벨 수 있으면(빛을 맞았거나 마지막 그림자) 금색, 아니면 보라. 마지막 그림자까지 처치하면 안 그림"""
+    e = next((o for o in server.enemies if o.boss_line), None)
+    if not e:
+        return
+    left = e.hp + {'boss': 4, 'brute': 1}.get(e.kind, 0)
+    gold = e.expose_t > 0 or not e.armor
+    w, gap = 20, 3
+    total = BOSS_CELLS * (w + gap) - gap
+    x0 = x - total / 2 + 24                                          # 왼쪽 보스 얼굴 자리만큼 오른쪽으로
+    box('shade', x0 - 52, y - 24, x0 + total + 10, y + 24, 0.5)      # 뒤 바탕 (게임 화면 위에서도 잘 보이게)
+    img_draw('glow_l', x0 - 26, y, 56, 56, 0.45)
+    if enemy.Enemy.image:
+        enemy.Enemy.image.draw(0, 4, x0 - 26, y - 20, 40)             # 보스 얼굴 (도트 1배)
+    for i in range(BOSS_CELLS):
+        x1 = x0 + i * (w + gap)
+        box('panel', x1 - 1, y - 7, x1 + w + 1, y + 7)
+        if i < left:
+            box('px_gold' if gold else 'px_lav', x1, y - 6, x1 + w, y + 6)
 
 
 def draw_floor(y):

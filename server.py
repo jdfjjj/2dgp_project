@@ -1,6 +1,7 @@
 """게임 전체가 같이 쓰는 객체와 값, 그리고 게임 규칙(공격, 피해, 처치)을 모아 두는 곳
 여러 파일이 서로 찾아야 하는 객체(주인공, 적 등)와 게임 상태(빛의 양 등)를 여기에 두고 꺼내 씀"""
 import math
+import random
 
 import game_settings
 import game_world
@@ -134,8 +135,9 @@ def shrink(e):
         sounds.play('kill')
         effects.burst(e.x, e.y + 16, 'px_lav', 20, 200)
         effects.burst(e.x, e.y + 16, 'px_gold', 10, 140)
-        small = e.__class__('blob', e.x, e.y)       # 같은 Enemy 클래스로 기본 그림자를 만듦
+        small = e.__class__('brute' if e.boss else 'blob', e.x, e.y)   # 같은 Enemy 클래스로: 보스는 큰 그림자로, 큰 그림자는 그림자로
         small.alert()
+        small.boss_line = e.boss_line             # 보스에서 이어진 적이면 그대로 (마지막 그림자를 처치하면 열쇠)
         enemies.append(small)
         game_world.add_object(small, game_world.LAYER_CHAR)
 
@@ -155,8 +157,24 @@ def kill(e):
             drop_light(e.x, e.y, e.carry)
         add_light(ST['kill_light'])
         kills += 1
-        if key is None and not has_key and kills >= need:
+        if key is None and not has_key and (e.boss_line if floors.is_boss(floor) else kills >= need):   # 보스층은 보스에서 이어진 마지막 그림자
             drop_key(e.x, e.y)
+
+
+def summon(e, n):
+    """보스가 그림자를 불러냄: 보스 둘레의 가까운 빈 바닥에 n마리, 바로 쫓아옴 (살아 있는 적이 BOSS_CAP 이면 그만)"""
+    n = min(n, game_settings.BOSS_CAP - len(enemies))
+    if n <= 0:
+        return
+    sounds.play('summon')
+    for i in range(n):
+        a = math.tau * i / n + random.random()
+        x, y = level.near_floor(e.x + math.cos(a) * 60, e.y + math.sin(a) * 60)
+        s = e.__class__('blob', x, y)                # 같은 Enemy 클래스로 그림자를 만듦
+        s.alert()
+        enemies.append(s)
+        game_world.add_object(s, game_world.LAYER_CHAR)
+        effects.burst(x, y + 8, 'px_lav', 10, 120)
 
 
 def player_throw():
@@ -298,8 +316,8 @@ def slam(e):
     effects.burst(e.x, e.y, 'px_red', 16, 180)
     sounds.play('slam')
     p = player
-    if math.hypot(p.x - e.x, p.y - e.y) < game_settings.SLAM_RADIUS:
-        hurt_player(e.x, e.y, game_settings.SLAM_DMG)
+    if math.hypot(p.x - e.x, p.y - e.y) < e.stat('SLAM_RADIUS'):
+        hurt_player(e.x, e.y, e.stat('SLAM_DMG'))
 
 
 def check_traps():

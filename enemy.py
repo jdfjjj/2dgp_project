@@ -64,6 +64,9 @@ class Enemy:
         self.hop_cd = 0.0                        # 다음 뛰기까지 남은 시간
         self.hop_from = self.hop_to = (x, y)     # 뛰어오른 곳, 내려앉을 곳
         self.z = 0.0                             # 바닥에서 떠 있는 높이 (px)
+        self.boss = d.get('boss', False)         # 보스: 내려찍기가 넓고, 그림자를 불러내고, 다 베이면 큰 그림자로
+        self.boss_line = self.boss               # 보스에서 이어진 적인지 (보스 → 큰 그림자 → 그림자, 마지막을 처치하면 열쇠)
+        self.summon_t = game_settings.BOSS_SUMMON_CD * 0.5   # 다음 그림자 불러내기까지 남은 시간
         self.pick_wander()
 
     def feet(self):
@@ -73,7 +76,7 @@ class Enemy:
         """큰 그림자는 벨 때마다 조금씩 작아짐 (나머지 적은 그대로)"""
         if not self.armor:
             return 1.0
-        return 1.0 - game_settings.BRUTE_SHRINK * (self.max_hp - self.hp)
+        return 1.0 - self.stat('BRUTE_SHRINK') * (self.max_hp - self.hp)
 
     def body(self):
         """맞는 범위: 그림 몸통 가운데와 반지름 (큰 그림자처럼 키가 큰 적도 몸에 맞으면 맞은 걸로)"""
@@ -160,7 +163,7 @@ class Enemy:
         if self.hop_t > 0:                       # 공중에 뜬 튀는 그림자는 그대로
             return
         if self.armor:
-            self.expose_t = game_settings.EXPOSE_TIME
+            self.expose_t = self.stat('EXPOSE_TIME')
         else:
             self.stun_t = t
         self.alert()
@@ -213,6 +216,20 @@ class Enemy:
         if abs(self.x - ox) + abs(self.y - oy) < 0.01:      # 벽에 막히면 옆으로 비켜 감
             self.step(-dy / d * s, dx / d * s)
 
+    def stat(self, name):
+        """설정값: 보스면 BOSS_ 가 붙은 값 (예: SLAM_RADIUS → BOSS_SLAM_RADIUS), 아니면 그대로"""
+        return getattr(game_settings, ('BOSS_' if self.boss else '') + name)
+
+    def update_summon(self, dt):
+        """보스: 쫓아오는 동안 BOSS_SUMMON_CD 마다 둘레에 그림자를 2~3마리 불러냄 (체력이 절반 이하면 더 자주)"""
+        if self.state != 'chase':
+            return
+        self.summon_t -= dt
+        if self.summon_t > 0:
+            return
+        self.summon_t = game_settings.BOSS_SUMMON_CD * (0.6 if self.hp <= self.max_hp / 2 else 1.0)
+        server.summon(self, random.randint(*game_settings.BOSS_SUMMON))
+
     def update_slam(self, dt, p):
         """큰 그림자의 내려찍기: 가까우면 멈춰서 빨간 원을 보여 주고, 잠시 뒤 원 안을 내려찍음.
         준비 중이거나 내려찍은 뒤 쉬는 중이면 True (다른 행동 안 함)"""
@@ -221,15 +238,15 @@ class Enemy:
             self.slam_t -= dt
             if self.slam_t <= 0:
                 server.slam(self)
-                self.recover_t = game_settings.SLAM_RECOVER
-                self.slam_cd = game_settings.SLAM_CD
+                self.recover_t = self.stat('SLAM_RECOVER')
+                self.slam_cd = self.stat('SLAM_CD') * (0.6 if self.boss and self.hp <= self.max_hp / 2 else 1.0)
             return True
         if self.recover_t > 0:
             self.recover_t -= dt
             return True
         if (self.state == 'chase' and self.slam_cd <= 0 and
-                math.hypot(p.x - self.x, p.y - self.y) < game_settings.SLAM_RANGE):
-            self.slam_t = game_settings.SLAM_WINDUP
+                math.hypot(p.x - self.x, p.y - self.y) < self.stat('SLAM_RANGE')):
+            self.slam_t = self.stat('SLAM_WINDUP')
             return True
         return False
 
@@ -345,6 +362,8 @@ class Enemy:
             self.stun_t -= dt
             return
         p = server.player
+        if self.boss:
+            self.update_summon(dt)
         if self.armor and self.update_slam(dt, p):
             return
         if self.hop and self.update_hop(dt, p):
@@ -423,14 +442,14 @@ class Enemy:
             if i < self.hp:
                 box('px_gold' if gold else 'px_lav', x1, y - 2, x1 + w, y + 2)
         if self.armor and self.expose_t > 0:
-            k = self.expose_t / game_settings.EXPOSE_TIME
+            k = self.expose_t / self.stat('EXPOSE_TIME')
             box('px_gold', x0, y + 5, x0 + total * k, y + 6, 0.8)
 
     def draw_warn(self):
         """내려찍기 범위 (빨간 원, 어둠 위에 그림): 내려찍을 때가 가까울수록 진해짐"""
         if self.slam_t > 0:
-            k = 1 - self.slam_t / game_settings.SLAM_WINDUP
-            s = game_settings.SLAM_RADIUS * 2
+            k = 1 - self.slam_t / self.stat('SLAM_WINDUP')
+            s = self.stat('SLAM_RADIUS') * 2
             img_draw('warn', self.x, self.y, s, s, 0.3 + 0.5 * k)
 
     def draw_mark(self):

@@ -89,6 +89,7 @@ ENEMY_DEF = {                    # row: enemies.png 줄, walk/chase: 배회/추�
     'thief': dict(row=2, hp=2, walk=3.8, chase=6.6, r=11),
     'brute': dict(row=3, hp=3, walk=2.0, chase=3.5, r=14, armor=True),
     'hopper': dict(row=1, hp=1, walk=2.8, chase=4.2, r=10, hop=True),
+    'boss': dict(row=4, hp=5, walk=1.6, chase=3.0, r=15, armor=True, boss=True),
 }
 DETECT_BASE = 95                 # 적이 알아채는 기본 거리 (px). 여기에 내 빛 반경의 절반을 더함
 CLOSE_DETECT = 52                # 이 거리 안이면 벽과 상관없이 무조건 알아챔
@@ -111,6 +112,17 @@ HOP_WINDUP = 0.18                # 웅크리는 시간 (초)
 HOP_TIME = 0.42                  # 공중에 떠 있는 시간 (초)
 HOP_H = 30                       # 가장 높이 떴을 때 높이 (px)
 HOP_CD = 0.3                     # 내려앉은 뒤 멈춰 있는 시간 (초): 웅크림과 이때가 벨 기회
+BOSS_EXPOSE_TIME = 3.0           # 보스: 빛 구슬에 맞으면 벨 수 있는 시간 (초)
+BOSS_BRUTE_SHRINK = 0.08         # 보스가 한 번 베일 때마다 작아지는 비율 (다 베이면 큰 그림자 크기쯤)
+BOSS_SLAM_RANGE = 100            # 보스: 이 거리 안이면 내려찍기 준비 (px)
+BOSS_SLAM_RADIUS = 120           # 보스 내려찍기 범위 (px)
+BOSS_SLAM_WINDUP = 0.9           # 보스: 빨간 원을 보여 주는 시간 (초)
+BOSS_SLAM_RECOVER = 1.0          # 보스: 내려찍은 뒤 멈춰 있는 시간 (초)
+BOSS_SLAM_CD = 2.6               # 보스: 다음 내려찍기까지 (초, 체력 절반 이하면 0.6배)
+BOSS_SLAM_DMG = 2                # 보스 내려찍기 피해 (하트)
+BOSS_SUMMON_CD = 9.0             # 보스: 그림자를 불러내는 주기 (초, 체력 절반 이하면 0.6배)
+BOSS_SUMMON = (2, 3)             # 한 번에 불러내는 그림자 수 (최소, 최대)
+BOSS_CAP = 8                     # 보스층에 살아 있는 적이 이만큼이면 더 불러내지 않음
 
 
 def clampf(v, lo, hi):

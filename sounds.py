@@ -12,7 +12,7 @@ from pico2d import load_wav, load_music
 
 import game_settings
 
-SND_VER = 21                    # 효과음 만드는 방식이 바뀌면 올려서 다시 만듦
+SND_VER = 25                    # 효과음 만드는 방식이 바뀌면 올려서 다시 만듦
 MUSIC_VER = 2                    # 배경음 만드는 방식이 바뀌면 올려서 다시 만듦
 RATE = 22050                     # 1초에 점 수
 SOUND_DIR = os.path.join(game_settings.BASE_DIR, 'sounds')   # 바꿔 끼울 효과음·배경음 파일 폴더
@@ -25,7 +25,7 @@ VOL = {                          # 효과음마다 기본 크기 (0~1)
     'throw': 0.5, 'land': 0.45, 'kill': 0.6, 'pick': 0.55, 'key': 0.6, 'keydrop': 1.0, 'gold': 0.55,
     'door': 0.65, 'lock': 0.65, 'hurt': 0.8, 'slam': 0.85, 'alert': 0.45, 'steal': 0.55, 'ui': 0.45,
     'ok': 0.5, 'tick': 0.6, 'go': 0.6, 'intro': 0.6, 'die': 0.7, 'card': 0.9,
-    'hop': 0.35, 'hland': 0.4,
+    'hop': 0.35, 'hland': 0.4, 'summon': 0.6,
 }
 SND = {}                         # 효과음 이름 → 불러온 소리
 BGM = {}                         # 곡 이름 → 불러온 배경음
@@ -141,10 +141,8 @@ def _recipes():
         'ok': _seq(_tone(0.05, 880, 880, 'tri', g=0.6), _tone(0.12, 1320, 1320, 'tri', decay=3, g=0.6)),   # 결정: 띵
         'tick': _tone(0.12, 660, 660, 'tri', decay=3, g=0.7),                                         # 3, 2, 1: 똑
         'go': _seq(_tone(0.08, 880, 880, 'pul', g=0.45), _tone(0.3, 1760, 1760, 'pul', decay=2, g=0.45)),   # 시작: 띠-잉
-        'intro': _seq(_tone(0.08, _freq(88), _freq(88), 'sq', decay=2, g=0.3),
-                      _tone(0.08, _freq(84), _freq(84), 'sq', decay=2, g=0.3),
-                      _tone(0.08, _freq(81), _freq(81), 'sq', decay=2, g=0.3),
-                      _tone(0.45, _freq(80), _freq(80), 'sq', decay=2, g=0.3)),   # 새로운 적 등장: 따-라-란- (불길한 단조)
+        'intro': _seq(_ring(0.07, [(1568, 1.0), (3136, 0.2)], decay=3),
+                      _ring(0.6, [(2093, 1.0), (4186, 0.15), (1046, 0.25)], decay=5)),                 # 새로운 적 등장: 띠리잉~ (종소리)
         'die': _seq(notes((72, 71, 70, 69), 0.12), _tone(0.5, _freq(57), _freq(45), 'tri', decay=2, g=0.6)),   # 쓰러짐: 레트로식으로 떨어짐
         'hurt': _mix(_tone(0.08, 500, 200, noise=0.6, decay=5), _tone(0.12, 430, 230, decay=3, g=0.9),
                      _seq(_gap(0.03), _tone(0.18, 1100, 800, 'sq', decay=3, g=0.15))),                 # 주인공 피격: 퍽! 윽
@@ -308,6 +306,12 @@ def load():
             SND[name] = load_wav(path)
         except Exception as ex:
             print('[sounds] 효과음 불러오기 실패:', name, ex)
+    p = _find('bgm_boss', ('.ogg', '.mp3', '.wav'))           # 보스 곡은 sounds 폴더에 넣었을 때만 (없으면 게임 곡 그대로)
+    if p:
+        try:
+            BGM['boss'] = load_music(p)
+        except Exception as ex:
+            print('[sounds] 배경음 불러오기 실패: boss', ex)
     for name, make in MUSIC.items():
         path = _find('bgm_' + name, ('.ogg', '.mp3', '.wav'))
         if path is None:

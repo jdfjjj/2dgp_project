@@ -44,7 +44,7 @@ def start_floor():
     for kind, (x, y) in zip(kinds, level.random_spots(len(kinds), level.start, 170)):
         server.enemies.append(Enemy(kind, x, y))
     game_world.add_objects(server.enemies, game_world.LAYER_CHAR)
-    server.need = floors.need(len(server.enemies))       # 열쇠에 필요한 처치 수
+    server.need = 1 if floors.is_boss(f) else floors.need(len(server.enemies))   # 열쇠에 필요한 처치 수 (보스층은 보스)
     server.spawn_cap = len(server.enemies)               # 증원은 이 수까지
     for x, y in level.random_spots(floors.shards(f), level.start, 150):
         server.pickups.append(items.Pickup(x, y))
@@ -58,7 +58,7 @@ def start_floor():
 def spawn_more(dt):
     """적 증원: 주기마다, 살아 있는 적이 층 시작 때보다 적으면 주인공에게서 먼 어두운 바닥에 그림자 한 마리"""
     p = server.player
-    if p.hearts <= 0 or server.ascend_t > 0 or server.cleared:
+    if p.hearts <= 0 or server.ascend_t > 0 or server.cleared or floors.is_boss(server.floor):   # 보스층은 증원 없음
         return
     server.spawn_t -= dt
     if server.spawn_t > 0:
