@@ -25,12 +25,13 @@ def theme(f):
 
 def enemy_kinds(f):
     """층 시작 때 놓을 적 목록.
-    그림자 min(3 + f, 8) (튀는 그림자 포함, 4주차에 일부를 튀는 그림자로 바꿈),
+    그림자 min(3 + f, 8) 중에서 2층부터 min(1 + f / 2, 4) 마리는 튀는 그림자,
     빛 도둑 3층부터 min(1 + (f - 2) / 2, 4), 큰 그림자 4층부터 min(1 + (f - 3) / 3, 3)"""
     shadows = min(3 + f, 8)
+    hoppers = min(1 + f // 2, 4) if f >= 1 else 0
     thieves = min(1 + (f - 2) // 2, 4) if f >= 2 else 0
     brutes = min(1 + (f - 3) // 3, 3) if f >= 3 else 0
-    return ['blob'] * shadows + ['thief'] * thieves + ['brute'] * brutes
+    return ['blob'] * (shadows - hoppers) + ['hopper'] * hoppers + ['thief'] * thieves + ['brute'] * brutes
 
 
 def need(total):

@@ -15,6 +15,9 @@ WANDER_TIME = (1.0, 2.5)                         # 한 방향으로 어슬렁거
 SEEK_CHANCE = 0.8                                # 어슬렁거릴 때 주인공 쪽으로 방향을 잡을 확률
 MARK_TIME = 0.9                                  # 머리 위 !, ? 가 떠 있는 시간 (초)
 KNOCK_SPEED = 260                                # 맞았을 때 밀려나는 속도 (px/s)
+HOP_WALL = '#SEU'                                # 튀는 그림자가 뛰어넘지 못하는 칸 (벽, 가시벽, 출구)
+HOP_BLOCK = '#SEUB'                              # 내려앉을 때 몸이 겹치면 안 되는 칸 (벽, 가시벽, 출구, 나무통)
+HOP_MIN = 48                                     # 이보다 가까우면 뛰지 않고 그냥 걸어서 부딪힘 (px)
 
 
 class Enemy:
@@ -55,6 +58,12 @@ class Enemy:
         self.trap_cd = 0.0                       # 바닥 가시에 다시 다치기까지 남은 시간
         self.seek = False                        # 어슬렁거리며 주인공 쪽으로 가는 중인지
         self.step_t = random.random() * 0.4      # 다음 발소리까지 남은 시간 (적마다 어긋나게)
+        self.hop = d.get('hop', False)           # 튀는 그림자: 웅크렸다가 뛰어오름
+        self.crouch_t = 0.0                      # 웅크린 남은 시간
+        self.hop_t = 0.0                         # 공중에 떠 있는 남은 시간 (0보다 크면 공중: 닿아도 안 다치고 맞지도 않음)
+        self.hop_cd = 0.0                        # 다음 뛰기까지 남은 시간
+        self.hop_from = self.hop_to = (x, y)     # 뛰어오른 곳, 내려앉을 곳
+        self.z = 0.0                             # 바닥에서 떠 있는 높이 (px)
         self.pick_wander()
 
     def feet(self):
@@ -138,6 +147,7 @@ class Enemy:
 
     def knock(self, nx, ny):
         """공격에 맞음: 맞은 방향 반대로 밀려남 (큰 그림자는 밀려나지 않고 깜빡이기만)"""
+        self.crouch_t = 0.0                      # 웅크리다 맞으면 뛰지 못함
         if self.armor:
             self.hit_t = 0.15
         else:
@@ -147,6 +157,8 @@ class Enemy:
 
     def stun(self, t):
         """빛 구슬에 맞음: 큰 그림자는 갑옷이 벗겨지고, 나머지는 잠깐 기절"""
+        if self.hop_t > 0:                       # 공중에 뜬 튀는 그림자는 그대로
+            return
         if self.armor:
             self.expose_t = game_settings.EXPOSE_TIME
         else:
@@ -221,6 +233,101 @@ class Enemy:
             return True
         return False
 
+    def update_hop(self, dt, p):
+        """튀는 그림자: 걷지 않고 계속 뛰어다님. 잠깐 웅크렸다가(HOP_WINDUP) 뛰어오르고, 내려앉으면 HOP_CD 만큼 멈췄다가 또 웅크림.
+        쫓을 때는 주인공 쪽(벽에 막히면 길 찾기 다음 칸)으로, 어슬렁거릴 때는 아무 쪽으로. 주인공이 HOP_MIN 보다 가까우면 걸어서 부딪힘.
+        공중(HOP_TIME)에서는 구덩이·나무통을 넘고, 부딪혀도 다치지 않고, 맞지도 않음. 이 함수가 움직였으면 True"""
+        self.hop_cd = max(0.0, self.hop_cd - dt)
+        if self.state == 'wander' and self.sees(p):            # 뛰어다니다가도 주인공을 알아챔
+            self.state = 'chase'
+            self.last_seen, self.lost_t = (p.x, p.y), 0.0
+            self.show_mark('!')
+        if self.hop_t > 0:                                   # 공중: 뛰어오른 곳에서 내려앉을 곳까지 포물선
+            self.hop_t = max(0.0, self.hop_t - dt)
+            k = 1 - self.hop_t / game_settings.HOP_TIME
+            (fx, fy), (tx, ty) = self.hop_from, self.hop_to
+            self.x, self.y = fx + (tx - fx) * k, fy + (ty - fy) * k
+            self.z = 4 * game_settings.HOP_H * k * (1 - k)
+            if self.hop_t <= 0:                              # 내려앉음
+                self.z = 0.0
+                self.hop_cd = game_settings.HOP_CD
+                sounds.play_at('hland', self.x, self.y, 300)
+            return True
+        if self.crouch_t > 0:                                # 웅크린 중: 끝나면 뛰어오름 (쫓을 때는 그때 주인공 쪽으로 다시 겨눔)
+            self.crouch_t -= dt
+            if self.crouch_t <= 0:
+                self.crouch_t = 0.0
+                to = self.hop_target(*self.hop_aim(p)) if self.state == 'chase' else None
+                to = to or self.hop_to
+                self.hop_from, self.hop_to = (self.x, self.y), to
+                self.hop_t = game_settings.HOP_TIME
+                if abs(to[0] - self.x) > 1:
+                    self.face = 1 if to[0] > self.x else -1
+                sounds.play_at('hop', self.x, self.y, 300)
+            return True
+        if self.state == 'chase' and math.hypot(p.x - self.x, p.y - self.y) < HOP_MIN:
+            return False                                     # 아주 가까우면 걸어서 부딪힘
+        if self.hop_cd > 0:
+            return True                                      # 내려앉은 뒤 잠깐 멈춤
+        to = self.hop_target(*self.hop_aim(p))
+        if not to:
+            return False                                     # 뛸 곳이 없으면 이번엔 걸어감
+        self.hop_to = to
+        self.crouch_t = game_settings.HOP_WINDUP
+        return True
+
+    def hop_aim(self, p):
+        """뛰어갈 쪽 (월드 x, y): 쫓을 때는 주인공 (벽에 막히면 길 찾기 다음 칸), 어슬렁거릴 때는 아무 쪽으로"""
+        if self.state == 'chase':
+            if not level.clear_path(self.x, self.y, p.x, p.y):
+                nxt = level.next_step(self.x, self.y)
+                if nxt:
+                    return nxt
+            return p.x, p.y
+        a = random.uniform(0, math.tau)
+        return self.x + math.cos(a) * game_settings.HOP_DIST, self.y + math.sin(a) * game_settings.HOP_DIST
+
+    def hop_target(self, ax, ay):
+        """내려앉을 곳: (ax, ay) 쪽으로 HOP_DIST 까지. 가는 길에 벽이 있거나 내려앉을 곳이 바닥이 아니면 8px씩 줄임
+        (16px보다 짧아지면 None)"""
+        dx, dy = ax - self.x, ay - self.y
+        d = math.hypot(dx, dy)
+        if d < 1:
+            return None
+        ux, uy = dx / d, dy / d
+        dist = min(d, game_settings.HOP_DIST)
+        while dist >= 16:
+            tx, ty = self.x + ux * dist, self.y + uy * dist
+            if self.can_land(tx, ty) and self.clear_hop(ux, uy, dist):
+                return tx, ty
+            dist -= 8
+        return None
+
+    def clear_hop(self, ux, uy, dist):
+        """뛰는 길에 벽이 없는지 (구덩이·나무통은 넘어감)"""
+        s = 8
+        while s < dist:
+            if level.ch_at(self.x + ux * s, self.y + uy * s) in HOP_WALL:
+                return False
+            s += 8
+        return True
+
+    def can_land(self, x, y):
+        """내려앉을 수 있는 곳인지: 가운데가 구덩이가 아니고, 몸 네 귀퉁이가 벽·나무통에 겹치지 않음"""
+        if level.ch_at(x, y) in HOP_BLOCK + 'O':
+            return False
+        r = self.r
+        return all(level.ch_at(x + ox, y + oy) not in HOP_BLOCK for ox, oy in ((-r, -r), (r, -r), (-r, r), (r, r)))
+
+    def pose(self):
+        """몸 모양: (가로 배율, 세로 배율, 떠 있는 높이 px). 튀는 그림자는 웅크리면 납작하게, 공중에선 길쭉하게"""
+        if self.crouch_t > 0:
+            k = 1 - self.crouch_t / game_settings.HOP_WINDUP
+            return 1 + 0.2 * k, 1 - 0.3 * k, 0.0
+        if self.hop_t > 0:
+            return 0.9, 1.15, self.z
+        return 1.0, 1.0, 0.0
+
     def update(self):
         dt = game_framework.frame_time
         self.clock += dt
@@ -239,6 +346,8 @@ class Enemy:
             return
         p = server.player
         if self.armor and self.update_slam(dt, p):
+            return
+        if self.hop and self.update_hop(dt, p):
             return
         self.frame = (self.frame + 6 * dt) % 4
         self.footstep(dt)
@@ -273,8 +382,10 @@ class Enemy:
     def draw(self):
         s = self.scale()
         h = ENEMY_PX[self.row] * 2 * s
-        cy = self.feet() + h * 0.5
-        img_draw('shadow', self.x, self.feet() + 2, h * 0.9, h * 0.25, 0.8)
+        px, py, z = self.pose()                  # 튀는 그림자: 웅크림·공중 모양
+        cy = self.feet() + z + h * 0.5
+        g = max(0.4, 1 - z / 80)                 # 높이 뜰수록 바닥 그림자가 작아짐
+        img_draw('shadow', self.x, self.feet() + 2, h * 0.9 * g, h * 0.25 * g, 0.8)
         if self.carry > 0:                       # 훔친 빛을 들고 있으면 빛남
             img_draw('glow_y', self.x, cy, h * 2, h * 2, 0.35 + 0.1 * math.sin(self.clock * 6))
         if self.expose_t > 0:                    # 빛을 맞아 벨 수 있는 동안 금빛이 감돔
@@ -282,8 +393,8 @@ class Enemy:
         a = 0.35 if self.hit_t > 0 and int(self.hit_t * 30) % 2 == 0 else 1.0   # 맞으면 깜빡임
         if self.stun_t > 0:
             a = 0.55                                                         # 기절하면 흐려짐
-        Enemy.image.draw(int(self.frame), self.row, self.x, self.feet(), ENEMY_PX[self.row] * 2,
-                         '' if self.face > 0 else 'h', sx=s, sy=s, alpha=a)
+        Enemy.image.draw(int(self.frame), self.row, self.x, self.feet() + z, ENEMY_PX[self.row] * 2,
+                         '' if self.face > 0 else 'h', sx=s * px, sy=s * py, alpha=a)
         if self.armor and self.hit_t > 0:        # 베이거나 튕겨 낼 때 하얗게 번쩍
             img_draw('glow_w', self.x, cy, h * 1.3, h * 1.3, 0.5)
         if self.max_hp > 1:                      # 머리 위 게이지 (빛이 닿는 곳에서만 보임)
@@ -326,15 +437,16 @@ class Enemy:
         """어둠 위에 그리는 표시: 쫓아올 때 빛나는 눈, 머리 위 !, ? (어두운 곳에서도 보임)"""
         s = self.scale()
         h = ENEMY_PX[self.row] * 2 * s
+        px, py, z = self.pose()                                      # 튀는 그림자는 몸 모양·높이를 따라감
         if self.state == 'chase' and self.stun_t <= 0:              # 쫓아올 때 그림의 눈이 어둠 속에서 빛남
             base = ENEMY_PX[self.row] * 2
             flip = '' if self.face > 0 else 'h'
             glow = 0.35 + 0.15 * math.sin(self.clock * 8)
             for ox, oy in ((-2, 0), (2, 0), (0, -2), (0, 2)):        # 둘레에 흐리게 한 겹 더: 번지는 느낌
-                Enemy.image.draw(int(self.frame), self.row, self.x + ox, self.feet() + oy, base,
-                                 flip, sx=s, sy=s, alpha=glow, eyes=True)
-            Enemy.image.draw(int(self.frame), self.row, self.x, self.feet(), base,
-                             flip, sx=s, sy=s, eyes=True)
+                Enemy.image.draw(int(self.frame), self.row, self.x + ox, self.feet() + z + oy, base,
+                                 flip, sx=s * px, sy=s * py, alpha=glow, eyes=True)
+            Enemy.image.draw(int(self.frame), self.row, self.x, self.feet() + z, base,
+                             flip, sx=s * px, sy=s * py, eyes=True)
         if self.mark_t > 0:                                         # 게이지가 있으면 그 위에
-            say(self.mark, self.x, self.feet() + h + (26 if self.max_hp > 1 else 14), 22,
+            say(self.mark, self.x, self.feet() + z + h + (26 if self.max_hp > 1 else 14), 22,
                 'r' if self.mark == '!' else 'g', 'center', 'pixel')

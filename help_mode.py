@@ -14,6 +14,7 @@ KEYS = [('WASD', '이동'), ('클릭', '바라보는 쪽으로 부채꼴 공격'
         ('ESC', '일시정지'), ('F1', '게임 방법')]
 FOES = [                         # (enemies.png 줄, 체력, 설명 줄들). 적 이름은 쓰지 않고 그림으로 구분 (PRD 11.2)
     (0, 1, ['다가와서 부딪혀요']),
+    (1, 1, ['쉬지 않고 뛰어다녀요', '공중에선 베이지 않아요']),
     (2, 2, ['닿으면 빛을 훔쳐 달아나요', '처치하면 돌려받아요']),
     (3, 3, ['빛을 맞혀야 벨 수 있어요', '가까우면 내려찍어요']),
 ]
@@ -74,7 +75,7 @@ def draw():
         say(desc, 208, y, 16, 'w', 'left', 'pixel')
     say('적', 520, 520, 20, 'y', 'left', 'pixel')
     for i, (row, hp, lines) in enumerate(FOES):               # 적 그림 + 체력 칸(벨 수 있는 횟수) + 특징
-        yc = 440 - i * 88                                     # 줄 가운데: 그림과 글 묶음을 둘 다 이 높이에 맞춤
+        yc = 468 - i * 74                                     # 줄 가운데: 그림과 글 묶음을 둘 다 이 높이에 맞춤
         dh = enemy.ENEMY_PX[row] * 2                          # 적마다 다른 그림 키
         if img:
             img.draw(int(clock * 6) % 4, row, 556 - (16 if row == 3 else 0), yc - dh / 2, dh)   # 큰 그림자는 몸이 넓어서 왼쪽으로
@@ -84,9 +85,9 @@ def draw():
             box('px_gold', 621 + k * 14, top - 7, 631 + k * 14, top - 1)
         for j, line in enumerate(lines):
             say(line, 620, top - 26 - j * 22, 15, 'p', 'left', 'pixel')
-    box('px_lav', 80, 222, W - 80, 223, 0.3)                  # 구분선
-    say('팁', 90, 196, 20, 'y', 'left', 'pixel')
+    box('px_lav', 80, 182, W - 80, 183, 0.3)                  # 구분선
+    say('팁', 90, 158, 20, 'y', 'left', 'pixel')
     for j, tip in enumerate(TIPS):
-        say('·  ' + tip, 90, 160 - j * 32, 16, 'p', 'left', 'pixel')
+        say('·  ' + tip, 90, 124 - j * 30, 16, 'p', 'left', 'pixel')
     say('ESC 닫기', W / 2, 30, 16, 'g', 'center', 'pixel')
     update_canvas()

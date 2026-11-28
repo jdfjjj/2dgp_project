@@ -12,7 +12,7 @@ from pico2d import load_wav, load_music
 
 import game_settings
 
-SND_VER = 17                    # 효과음 만드는 방식이 바뀌면 올려서 다시 만듦
+SND_VER = 21                    # 효과음 만드는 방식이 바뀌면 올려서 다시 만듦
 MUSIC_VER = 2                    # 배경음 만드는 방식이 바뀌면 올려서 다시 만듦
 RATE = 22050                     # 1초에 점 수
 SOUND_DIR = os.path.join(game_settings.BASE_DIR, 'sounds')   # 바꿔 끼울 효과음·배경음 파일 폴더
@@ -25,6 +25,7 @@ VOL = {                          # 효과음마다 기본 크기 (0~1)
     'throw': 0.5, 'land': 0.45, 'kill': 0.6, 'pick': 0.55, 'key': 0.6, 'keydrop': 1.0, 'gold': 0.55,
     'door': 0.65, 'lock': 0.65, 'hurt': 0.8, 'slam': 0.85, 'alert': 0.45, 'steal': 0.55, 'ui': 0.45,
     'ok': 0.5, 'tick': 0.6, 'go': 0.6, 'intro': 0.6, 'die': 0.7, 'card': 0.9,
+    'hop': 0.35, 'hland': 0.4,
 }
 SND = {}                         # 효과음 이름 → 불러온 소리
 BGM = {}                         # 곡 이름 → 불러온 배경음
@@ -159,11 +160,15 @@ def _recipes():
         'kill': _mix(_whoosh(0.07, 0.9, 0.5, 0.6), _tone(0.05, 2400, 1800, noise=0.5, decay=6, g=0.4),
                      _seq(_gap(0.05), _tone(0.35, 1400, 500, 'tri', decay=3, g=0.25))),                 # 적 처치: 서걱 + 스르르 꺼짐
         'keydrop': _mix(_tone(0.08, 630, 290, noise=0.5, decay=4), _tone(0.12, 400, 230, decay=3, g=0.8)),   # 열쇠 떨어짐: 툭
-        'card': _seq(_mix(_tone(0.2, 340, 150, decay=3), _tone(0.03, 700, 400, 'tri', decay=6, g=0.4)), _gap(0.06),
-                     _mix(_tone(0.6, 300, 120, decay=2, g=1.1), _tone(0.04, 650, 350, 'tri', decay=6, g=0.45))),   # 강화 카드: 두-둥 (큰북 두 번)
+        'card': _mix(_tone(0.4, 200, 700, 'tri', decay=1, g=0.5), _whoosh(0.25, 0.1, 0.4, 0.6)),        # 강화 카드 창: 쓰윽 (바로 크게)
         'throw': _mix(_ring(0.55, [(1320, 1.0), (2640, 0.2), (660, 0.3)], decay=6),
                       _burst(0.015, 0.8, decay=5, g=0.2)),                                          # 빛 던지기: 핑-
         'atk': _mix(_whoosh(0.18, 0.45, 0.12, 0.8), _tone(0.16, 900, 500, 'tri', decay=3, g=0.35)),   # 공격: 후웅
+        'hop': _mix(_tone(0.18, 900, 2200, 'tri', decay=2, g=0.5), _burst(0.03, 0.5, decay=5, g=0.4)),   # 튀는 그림자 뛰어오름: 뾰잉
+        'hland': _mix(_burst(0.04, 0.5, decay=5, g=0.8),
+                      _ring(0.12, [(300, 1.0), (520, 0.4)], decay=7, drop=0.3)),                    # 튀는 그림자 내려앉음: 철퍽
+        'summon': _mix(_seq(*[_tone(0.045, _freq(m), _freq(m), 'pul', decay=1, g=0.35) for m in (86, 87) * 6]),
+                       _seq(_gap(0.5), _tone(0.35, _freq(86), _freq(74), 'pul', decay=2, g=0.35))),   # 보스가 그림자를 불러냄: 부르르르 뚜웅
     }
 
 

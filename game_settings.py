@@ -88,6 +88,7 @@ ENEMY_DEF = {                    # row: enemies.png 줄, walk/chase: 배회/추�
     'blob': dict(row=0, hp=1, walk=3.1, chase=5.3, r=10),
     'thief': dict(row=2, hp=2, walk=3.8, chase=6.6, r=11),
     'brute': dict(row=3, hp=3, walk=2.0, chase=3.5, r=14, armor=True),
+    'hopper': dict(row=1, hp=1, walk=2.8, chase=4.2, r=10, hop=True),
 }
 DETECT_BASE = 95                 # 적이 알아채는 기본 거리 (px). 여기에 내 빛 반경의 절반을 더함
 CLOSE_DETECT = 52                # 이 거리 안이면 벽과 상관없이 무조건 알아챔
@@ -105,6 +106,11 @@ SLAM_CD = 2.2                    # 다음 내려찍기까지 (초)
 SLAM_DMG = 2                     # 내려찍기 피해 (하트)
 BRUTE_SHRINK = 0.12              # 큰 그림자가 한 번 베일 때마다 작아지는 비율
 SPAWN_DIST = 260                 # 증원된 적이 나타나는 곳: 주인공에게서 이만큼 이상 떨어진 바닥 (px, 시야 밖)
+HOP_DIST = 100                   # 튀는 그림자: 한 번에 뛰는 최대 거리 (px)
+HOP_WINDUP = 0.18                # 웅크리는 시간 (초)
+HOP_TIME = 0.42                  # 공중에 떠 있는 시간 (초)
+HOP_H = 30                       # 가장 높이 떴을 때 높이 (px)
+HOP_CD = 0.3                     # 내려앉은 뒤 멈춰 있는 시간 (초): 웅크림과 이때가 벨 기회
 
 
 def clampf(v, lo, hi):

@@ -91,6 +91,8 @@ def player_attack():
     effects.slash(p.x, p.y, ang, ST['reach'], ST['arc'])
     sounds.play('atk')
     for e in enemies[:]:
+        if e.hop_t > 0:                                  # 공중에 뜬 튀는 그림자는 안 맞음
+            continue
         dx, dy = e.x - p.x, e.y - p.y
         d = math.hypot(dx, dy)
         if d > ST['reach'] + e.r:
@@ -280,7 +282,7 @@ def check_contacts():
     (맞고 밀려나거나 기절한 적, 빛을 이미 든 빛 도둑은 공격하지 않음)"""
     p = player
     for e in enemies:
-        if e.hit_t > 0 or e.stun_t > 0:
+        if e.hit_t > 0 or e.stun_t > 0 or e.hop_t > 0:
             continue
         if math.hypot(e.x - p.x, e.y - p.y) >= e.r + p.r:
             continue
@@ -304,7 +306,7 @@ def check_traps():
     """함정 검사: 구덩이에 빠지면 처음 자리로, 올라온 바닥 가시나 가시벽에 닿으면 피격.
     적은 바닥 가시에 다치지 않고, 걸을 때는 구덩이를 피해 다님. 공격에 밀려나 구덩이에 빠지면 떨어져 죽음 (처치로 셈)"""
     for e in enemies[:]:
-        if level.ch_at(e.x, e.y) == 'O':
+        if level.ch_at(e.x, e.y) == 'O' and e.hop_t <= 0:
             kill(e)
     p = player
     if p.hearts <= 0:

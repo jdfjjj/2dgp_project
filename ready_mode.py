@@ -15,12 +15,15 @@ import play_mode
 import sounds
 
 INTRO = {                        # 이 층(0부터)에서 처음 나오는 적: (enemies.png 줄, 설명 두 줄)
+    1: (1, ['쉬지 않고 뛰어다녀요', '공중에선 베이지 않아요']),
     2: (2, ['빛을 훔쳐 달아나요', '처치하면 돌려받아요']),
     3: (3, ['빛으로 맞혀야 공격할 수 있어요', '3번 베면 작아져요']),
 }
 clock = 0.0
 last = 0
 intro_wait = -1
+INTRO_IMG_X = 80                 # 새로운 적 소개: 적 그림 가운데가 금색 선에서 왼쪽으로 떨어진 거리 (모든 적이 같음, px)
+INTRO_FLOOR_Y = 36               # 새로운 적 소개: 적이 서는 바닥 높이 (모든 적이 같음, px)
 
 
 def init():
@@ -90,22 +93,15 @@ def draw_intro(intro):
     """새로운 적 소개 (화면 아래 가운데, 무대처럼): 아래쪽을 어둡게 깔아 맵과 나누고, 빛 원 위에 적 그림을 크게 세우고,
     오른쪽에 금색 선 + '새로운 적' + 설명 (맵의 진짜 적과는 상관없는 그림).
     처음 0.35초 동안 무대·적·글자가 함께 화면 아래에서 올라옴.
-    적마다 그림 크기가 달라서, 그림 오른쪽 끝은 금색 선에서 늘 GAP 만큼, 그림 가운데 높이는 글자 묶음 가운데에 맞춤"""
+    적마다 그림 크기가 달라도 자리는 모두 같음: 그림 가운데는 금색 선에서 INTRO_IMG_X 만큼 왼쪽, 발은 모두 INTRO_FLOOR_Y 바닥에"""
     row, lines = intro
     k = min(1.0, clock / 0.35)
     oy = -(1 - k * k * (3 - 2 * k)) * 160                     # 아래에서 올라오는 만큼 (0이면 제자리)
-    GAP = 28                                                 # 그림 오른쪽 끝과 금색 선 사이 (px)
     box('shade', 0, 0, W, 150 + oy, 0.8)                     # 아래쪽 무대 (맵과 분리)
     tx = W / 2 - 40                                          # 금색 선 위치
-    mid = 78 + oy                                            # 글자 묶음('새로운 적' + 설명 두 줄)의 가운데 높이
+    x, y = tx - INTRO_IMG_X, INTRO_FLOOR_Y + oy              # 그림 가운데, 발 높이 (모든 적이 같음)
     img = enemy.Enemy.image
-    h = min(enemy.ENEMY_PX[row] * 4, 96)                         # 게임 속 크기의 2배 (큰 그림자는 조금 작게)
-    w = dh = h
-    if img and img.frames.get((0, row)):                     # 실제로 그려지는 그림 크기 (도트라 정수 배)
-        kk = max(1, round(h / img.row_h[row]))
-        w, dh = img.frames[(0, row)][2] * kk, img.frames[(0, row)][3] * kk
-    x = tx - GAP - w / 2 - {2: 12, 3: 26}.get(row, 0)        # 빛 도둑 12, 큰 그림자 26 만큼 왼쪽으로
-    y = mid - dh / 2                                         # 그림 가운데를 글자 묶음 가운데에 (y 는 발 높이)
+    h = min(enemy.ENEMY_PX[row] * 4, 96)                     # 게임 속 크기의 2배 (큰 그림자·보스는 조금 작게)
     img_draw('glow_l', x, y, 190, 50, 0.35)                  # 발밑 빛 원
     img_draw('glow_l', x, y, 110, 28, 0.5)
     if img:
