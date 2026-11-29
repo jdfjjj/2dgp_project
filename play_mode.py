@@ -15,12 +15,10 @@ import hud
 from player import Player
 from enemy import Enemy
 from draw_util import box
-import title_mode
 import gameover_mode
 import ready_mode
 import pause_mode
 import help_mode
-import sounds
 import upgrade_mode
 import screen
 import tension

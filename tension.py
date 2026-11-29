@@ -1,4 +1,4 @@
-"""긴장감: 쫓아오는 적이 가까울수록 게임 화면 테두리가 붉게 빨리 두근거림.
+"""긴장감: 쫓아오는 적이 가까이 있으면 게임 화면 테두리가 둥글게 붉어짐.
 play_mode.update 에서 update, hud.draw 맨 앞(정보창보다 먼저)에서 draw"""
 import math
 import struct
@@ -19,9 +19,7 @@ VTX = struct.Struct('<ffBBBBff')                   # SDL_Vertex 하나 (위치 x
 RED = (230, 25, 35)                                # 테두리 색 (선명한 빨강)
 GRID_X, GRID_Y = 24, 14                            # 붉은 테두리를 그리는 격자 칸 수 (가로, 세로)
 _idx = None                                        # 격자 삼각형 번호 (한 번만 만듦)
-level = 0.0                                        # 지금 긴장도 0~1 (가장 가까운 쫓아오는 적까지 거리로)
-beat_t = 0.0                                       # 다음 심장 소리까지 남은 시간
-pulse = 0.0                                        # 심장이 막 뛴 정도 1 → 0 (테두리가 붉게 진해졌다가 빠짐)
+level = 0.0                                        # 지금 긴장도 0~1 (쫓아오는 적이 가까이 있으면 1 쪽으로 부드럽게)
 
 
 def danger():
@@ -36,17 +34,9 @@ def danger():
 
 
 def update(dt):
-    """긴장도를 부드럽게 따라가고, 테두리가 두근거림 (가까울수록 빨리: 1초 → 0.45초 간격)"""
-    global level, beat_t, pulse
+    """긴장도를 부드럽게 따라감 (0.25초쯤에 걸쳐 붉어지고 빠짐)"""
+    global level
     level += (danger() - level) * min(1.0, dt * 4)
-    pulse = max(0.0, pulse - dt * 3)
-    if level < 0.05:
-        beat_t = 0.0
-        return
-    beat_t -= dt
-    if beat_t <= 0:
-        beat_t = 1.0 - 0.55 * level
-        pulse = 1.0
 
 
 def draw():

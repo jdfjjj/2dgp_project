@@ -11,7 +11,7 @@ import sounds
 resources.prepare()
 screen.prepare()   # 창을 처음부터 풀스크린으로
 open_canvas(game_settings.W, game_settings.H)
-screen.setup()   # 풀스크린 + 960×640 논리 크기
+screen.setup()   # 풀스크린 + W×640 논리 크기 (가로는 모니터 비율대로)
 try:
     hide_lattice()
 except Exception:

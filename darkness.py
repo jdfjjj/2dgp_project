@@ -13,9 +13,6 @@ VTX = struct.Struct('<ffBBBBff')                   # SDL_Vertex 하나 (위치 x
 _grid = None                                       # 어둠 격자 삼각형 번호 (한 번만 만듦)
 ASC_LIGHT_END = 0.6                                # 출구 계단을 이만큼(0~1) 올라가면 주인공 빛이 다 꺼짐
 ASC_BLACK = (0.35, 0.85)                           # 출구 계단에서 화면이 검게 덮이기 시작하는 곳, 완전히 검어지는 곳 (0~1)
-SHADOW_UP = 1                                      # 벽 그림자: 빛을 받은 벽의 위쪽(먼 쪽) 이만큼 칸도 밝게 (벽 앞면·윗면이 화면에서 그 칸 자리에 그려짐)
-_lit = (None, set())                               # 벽 그림자: (주인공 칸·빛 반경·맵, 주인공 빛이 닿는 칸들). 주인공이 다른 칸으로 가면 다시 계산
-
 import game_framework
 import game_settings
 import server
@@ -23,56 +20,19 @@ import level
 import draw_util
 import camera
 from game_settings import W, H, HUD_Y, CELL, LIGHT_CORE
-from draw_util import box, img_draw, OFF
+from draw_util import img_draw, OFF
 
 
-def lit_cells(p, rad):
-    """주인공 빛이 닿는 칸들 (벽에 막히지 않은 바닥 + 그 바닥에 붙은 벽 + 그 벽 바로 위쪽 칸).
-    주인공 칸이나 빛 반경(칸 수)이 바뀔 때만 다시 계산 (빠르게)"""
-    global _lit
-    pc, pr = level.cell_of(p.x, p.y)
-    n = int(rad / game_settings.TILE) + 1
-    key = (pc, pr, n, id(level.grid))
-    if _lit[0] == key:
-        return _lit[1]
-    out = set()
-    for r in range(max(0, pr - n), min(game_settings.ROWS, pr + n + 1)):
-        for c in range(max(0, pc - n), min(game_settings.COLS, pc + n + 1)):
-            if level.grid[r][c] in '#S':
-                continue
-            x, y = level.tile_center(c, r)
-            if level.can_see(p.x, p.y, x, y):
-                out.add((c, r))
-    for c, r in list(out):                                       # 빛을 받은 바닥에 붙은 벽도 밝게 (벽 면이 보이게)
-        for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            wc, wr = c + dc, r + dr
-            if 0 <= wc < game_settings.COLS and 0 <= wr < game_settings.ROWS and level.grid[wr][wc] in '#S':
-                for k in range(SHADOW_UP + 1):
-                    out.add((wc, wr - k))
-    _lit = (key, out)
-    return out
-
-
-def shade_fn(p, rad):
-    """어둠 칸 꼭짓점(화면 점)이 주인공 빛을 받는지 알려 주는 함수: 그 점에 보이는 바닥 칸이 빛이 닿는 칸이면 True"""
-    cells = lit_cells(p, rad)
-
-    def lit(sx, sy):
-        t = camera.screen_to_tile(sx, sy)
-        return t is not None and (math.floor(t[0]), math.floor(t[1])) in cells
-    return lit
-
-
-def draw_dust(p, rad, t, cells):
+def draw_dust(p, rad, t):
     """빛 속 먼지 (어둠 위에 그림): 주인공 빛 안의 바닥 칸 몇 개에 하나씩 작은 먼지가 천천히 떠다니며 반짝임.
-    빛 가운데일수록 밝고 가장자리로 갈수록 사라짐. 벽 그림자가 켜져 있으면 빛이 닿는 칸에만"""
+    빛 가운데일수록 밝고 가장자리로 갈수록 사라짐"""
     tile = game_settings.TILE
     pc, pr = level.cell_of(p.x, p.y)
     n = int(rad / tile) + 1
     for r in range(pr - n, pr + n + 1):
         for c in range(pc - n, pc + n + 1):
             h = (c * 73 + r * 151) % 97
-            if h % game_settings.DUST_N or (cells is not None and (c, r) not in cells):
+            if h % game_settings.DUST_N:
                 continue
             x = (c + 0.5) * tile + math.sin(t * 0.4 + h) * tile * 0.6
             y = game_settings.HUD_Y - (r + 0.5) * tile + math.sin(t * 0.3 + h * 1.7) * tile * 0.6 + 20
@@ -84,12 +44,11 @@ def draw_dust(p, rad, t, cells):
             img_draw('px_white', x, y, 2, 2, a)
 
 
-def draw_darkness(lights, squash=1.0, shade=None):
+def draw_darkness(lights, squash=1.0):
     """화면을 CELL 간격 격자로 나눠서, 격자 점마다 빛들을 기준으로 어둠의 진하기를 정하고
     SDL_RenderGeometry 한 번으로 그림 (점 사이는 부드럽게 이어짐).
     lights: [(x, y, 반경), ...]  빛 가운데(LIGHT_CORE)는 완전히 밝고, 바깥으로 갈수록 빠르게 어두워짐.
-    빛이 여러 개 겹치면 더 밝아짐. squash: 원근 시점에서 바닥의 빛이 세로로 눌려 보이는 비율.
-    shade: 첫 번째 빛(주인공)이 그 점에 닿는지 알려 주는 함수 (벽 그림자, None 이면 벽을 뚫고 비춤)"""
+    빛이 여러 개 겹치면 더 밝아짐. squash: 원근 시점에서 바닥의 빛이 세로로 눌려 보이는 비율."""
     global _grid
     cols, rows = -(-W // CELL) + 1, -(-HUD_Y // CELL) + 1    # 올림: 화면 너비가 CELL 로 나눠떨어지지 않아도 끝까지 덮음 (1138 = 16 × 71 + 2)
     if _grid is None or _grid[0] != (cols, rows):     # 격자 삼각형 번호는 한 번만 만들어 둠
@@ -105,11 +64,9 @@ def draw_darkness(lights, squash=1.0, shade=None):
         for i in range(cols):
             px = i * CELL
             a = 1.0
-            for n, (lx, ly, rad) in enumerate(lights):
+            for lx, ly, rad in lights:
                 d = math.hypot(px - lx, (py - ly) / squash) / rad
                 if d < 1.0:
-                    if n == 0 and shade and not shade(px, py):
-                        continue                                   # 벽에 막혀 주인공 빛이 안 닿는 곳
                     t = max(0.0, (d - LIGHT_CORE) / (1 - LIGHT_CORE))
                     a *= t * t * (3 - 2 * t)
             out.append(VTX.pack(px + OFF[0], H - py - OFF[1], 0, 0, 0, int(255 * a), 0.0, 0.0))   # SDL 은 위에서 아래로 y 증가
@@ -148,13 +105,12 @@ class Darkness:
         if game_settings.PERSPECTIVE:                                     # 원근 시점: 어둠은 화면 기준으로
             lights += camera.candle_lights(t)                             # 촛대 불빛        
             draw_util.CAM = None
-            shade = shade_fn(p, rad) if game_settings.WALL_SHADOW and server.ascend_t <= 0 and not server.cleared else None
-            draw_darkness(camera.screen_lights(lights), camera.squash(), shade)   # 벽 그림자: 벽 뒤에는 주인공 빛이 안 닿음
+            draw_darkness(camera.screen_lights(lights), camera.squash())
             draw_util.CAM = camera
             camera.candle_glows(t)                                        # 촛불 자리의 따뜻한 빛 번짐
             camera.abyss_motes(t)                                         # 심연에서 떠오르는 보랏빛 알갱이
             if server.ascend_t <= 0 and not server.cleared:
-                draw_dust(p, rad, t, lit_cells(p, rad) if shade else None)   # 빛 속 먼지
+                draw_dust(p, rad, t)                                      # 빛 속 먼지
         else:
             draw_darkness(lights)
         if server.ascend_t > 0:

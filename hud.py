@@ -56,7 +56,7 @@ def draw_goal(y):
         return
     if floors.is_boss(server.floor):                 # 보스층: 목표는 게임 화면 위쪽 보스 게이지로 (draw_boss_bar)
         return
-    if floors.kind(server.floor) == 'chase':         # 추적층: 열쇠 + 큰 그림자 얼굴 (열쇠를 삼킨 큰 그림자를 찾기)
+    if floors.kind(server.floor) == 'chase':         # 추적층: 열쇠 + 큰 그림자 얼굴 (열쇠를 가진 큰 그림자를 찾기)
         img_draw('glow_y', x - 26, y, 44, 44, 0.4)
         img_draw('i_key', x - 26, y, 30, 14)
         img_draw('glow_l', x + 18, y, 48, 48, 0.45)

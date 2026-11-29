@@ -30,7 +30,7 @@ def init():
     picks = cards.pick(server.up, special)
     sel = min(1, len(picks) - 1)
     clock = 0.0
-    sounds.play('card')                             # 카드가 펼쳐짐: 샤라랑
+    sounds.play('card')                             # 카드가 펼쳐짐: 쓰윽
     if not picks:                                   # 고를 카드가 없으면 바로 다음 층
         game_framework.pop_mode()
 

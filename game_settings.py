@@ -81,12 +81,10 @@ CELL = 16                        # 어둠 칸 크기 (버벅이면 24로)
 LIGHT_CORE = 0.2                 # 빛 반경 중 완전히 밝은 가운데 비율 (바깥으로 갈수록 빠르게 어두워짐)
 LIGHT_FLICKER = 0.025             # 주인공 빛이 횃불처럼 커졌다 작아지는 정도 (0.02 = 거의 안 보임)
 LIGHT_SWAY = 1                   # 주인공 빛 가운데가 흔들리는 정도 (px)
-WALL_SHADOW = False              # True면 벽 뒤에는 주인공 빛이 안 닿음 (벽 그림자)
 DUST_N = 3                       # 빛 속 먼지: 칸 몇 개에 하나꼴로 먼지 알갱이 (클수록 적음)
 DUST_A = 0.5                     # 빛 속 먼지 밝기
 ABYSS_HIGH = (120, 66, 190)      # 탑 바깥 심연: 높이 올라갈수록 일렁임이 이 색(밝은 보라)에 가까워짐
 ABYSS_TOP_FLOOR = 15             # 이 층에서 심연이 가장 밝아짐
-PLAYER_SCALE = 2
 BASE_STATS = dict(speed=kmph_to_pps(PLAYER_SPEED_KMPH), light_cap=20.0, sight=150.0,
                   reach=72.0, arc=110.0, slash_cd=0.42, dmg=1,       # 공격 사거리, 각도, 대기시간, 피해
                   throw_cost=1.5, throw_cd=0.35, orb_life=5.0)     # 던지기 비용, 대기시간, 빛 구슬 지속시간
@@ -102,7 +100,6 @@ THEMES = [
 
 # ─────────── 함정 ───────────
 SPIKE_TIME = 1.2                 # 바닥 가시가 올라와 있는(내려가 있는) 시간 (초)
-TRAP_CD = 0.8                    # 적이 바닥 가시에 다시 다치기까지 (초)
 
 # ─────────── 원근 시점 ───────────
 PERSPECTIVE = True               # True면 비스듬히 내려다보는 원근 시점, False면 바로 위에서 보는 평면 화면
@@ -162,7 +159,7 @@ BOSS_SHOT_GAP = 1.2              # 어둠 탄: 첫 번째와 두 번째 사이 (
 BOSS_SHOT_SPEED = 150            # 어둠 탄 속도 (px/s)
 BOSS_SHOT_R = 8                  # 어둠 탄 크기 (px, 맞는 판정)
 BOSS_SHOT_LIFE = 3.0             # 어둠 탄이 사라지기까지 (초)
-TENSE_RANGE = 200                # 긴장감: 쫓아오는 적이 이 거리 안이면 심장이 뛰고 화면 테두리가 붉어짐 (px)
+TENSE_RANGE = 200                # 긴장감: 쫓아오는 적이 이 거리 안이면 화면 테두리가 붉어짐 (px)
 TENSE_ALPHA = 0.4                # 긴장감: 붉은 테두리 진하기 (0~1)
 TENSE_INNER = 0.7                # 긴장감: 화면 가운데에서 이만큼(타원 비율)까지는 투명
 TENSE_OUTER = 1.25               # 긴장감: 이만큼부터는 가장 진하게
@@ -172,7 +169,3 @@ SHAKE_SLAM = 7                   # 화면 흔들림 세기: 큰 그림자 내려
 SHAKE_BIG = 10                   # 화면 흔들림 세기: 보스 내려찍기, 보스 어둠, 보스가 바뀔 때
 SHAKE_BOSS = 16                  # 화면 흔들림 세기: 보스가 큰 그림자로 바뀌는 순간
 FLASH_TIME = 0.3                 # 보스가 바뀔 때 화면이 하얗게 번쩍하는 시간 (초)
-
-
-def clampf(v, lo, hi):
-    return max(lo, min(hi, v))

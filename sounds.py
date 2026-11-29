@@ -21,7 +21,7 @@ TONE_PITCH = 0.35                # 효과음 음높이 배율 (낮을수록 어�
 TONE_SOFT = 0.35                 # 효과음을 부드럽게 거르는 정도 (작을수록 고음이 깎여 어둡고 부드러움, 1.0 = 거르지 않음)
 MUSIC_VOL = 0.45                 # 배경음 크기 (0~1)
 VOL = {                          # 효과음마다 기본 크기 (0~1)
-    'step': 0.25, 'estep': 0.45, 'tstep': 0.4, 'heavy': 0.75, 'atk': 0.6, 'hit': 0.6, 'block': 0.5,
+    'estep': 0.45, 'tstep': 0.4, 'heavy': 0.75, 'atk': 0.6, 'hit': 0.6, 'block': 0.5,
     'throw': 0.5, 'land': 0.45, 'kill': 0.6, 'pick': 0.55, 'key': 0.6, 'keydrop': 1.0, 'gold': 0.55,
     'door': 0.65, 'lock': 0.65, 'hurt': 0.8, 'slam': 0.85, 'alert': 0.45, 'steal': 0.55, 'ui': 0.45,
     'ok': 0.5, 'tick': 0.6, 'go': 0.6, 'intro': 0.6, 'die': 0.7, 'card': 0.9,
@@ -111,20 +111,11 @@ def _gap(sec):
     return [0.0] * int(sec * RATE)
 
 
-def _pluck(f, dur=1.0, g=0.5):
-    """하프 줄을 튕긴 소리: 맑은 음 + 배음, 튕긴 뒤 빠르게 작아짐"""
-    return [g * (math.sin(math.tau * f * t) + 0.5 * math.sin(math.tau * 2 * f * t)
-                 + 0.2 * math.sin(math.tau * 3 * f * t)) * min(1.0, t / 0.003) * math.exp(-4 * t / dur)
-            for t in (i / RATE for i in range(int(dur * RATE)))]
-
-
 def _recipes():
     """효과음마다 만드는 방법: 레트로 픽셀 게임 느낌 (귀가 아프지 않게 부드럽게 다듬은 게임기 음 위주)"""
     def notes(ms, dur, shape='pul', g=0.45):
         return _seq(*[_tone(dur, _freq(m), _freq(m), shape, g=g) for m in ms])
-    climb = notes((72, 75, 79, 84, 87, 91), 0.06)
     return {
-        'step': _mix(_whoosh(0.07, 0.15, 0.05), _tone(0.07, 140, 90, noise=0.3, decay=3)),
         'estep': _tone(0.05, 150, 80, 'tri', noise=0.4, decay=3),                                       # 그림자: 톡톡 (낮게)
         'tstep': _tone(0.03, 1200, 900, 'tri', decay=4, g=0.5),                                         # 빛 도둑: 틱틱 (가볍게)
         'heavy': _mix(_tone(0.2, 90, 40, 'tri', decay=2), _tone(0.15, 60, 40, noise=0.6, decay=3, g=0.6)),   # 큰 그림자: 쿵

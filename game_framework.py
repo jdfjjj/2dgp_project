@@ -1,5 +1,4 @@
 import time
-from pico2d import delay
 
 running = None
 stack = None

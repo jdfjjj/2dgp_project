@@ -167,14 +167,14 @@ def shrink(e):
         small = e.__class__('brute' if e.boss else 'blob', e.x, e.y)   # 같은 Enemy 클래스로: 보스는 큰 그림자로, 큰 그림자는 그림자로
         small.alert()
         small.boss_line = e.boss_line             # 보스에서 이어진 적이면 그대로 (마지막 그림자를 처치하면 열쇠)
-        if e.keyed and key is None and not has_key:   # 추적층: 열쇠를 삼킨 큰 그림자를 쓰러뜨리면 열쇠가 나옴
+        if e.keyed and key is None and not has_key:   # 추적층: 열쇠를 가진 큰 그림자를 쓰러뜨리면 열쇠가 나옴
             drop_key(e.x, e.y)
         enemies.append(small)
         game_world.add_object(small, game_world.LAYER_CHAR)
 
 
 def earns_key(e):
-    """이 적을 처치하면 열쇠가 나오는지: 보스층은 보스에서 이어진 마지막 그림자, 추적층은 열쇠를 삼킨 적, 나머지는 처치 수"""
+    """이 적을 처치하면 열쇠가 나오는지: 보스층은 보스에서 이어진 마지막 그림자, 추적층은 열쇠를 가진 적, 나머지는 처치 수"""
     k = floors.kind(floor)
     if k == 'boss':
         return e.boss_line

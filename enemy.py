@@ -82,7 +82,6 @@ class Enemy:
         self.slam_t = 0.0                        # 내려찍기 준비 남은 시간
         self.recover_t = 0.0                     # 내려찍은 뒤 멈춰 있는 남은 시간
         self.slam_cd = 0.0                       # 다음 내려찍기까지 남은 시간
-        self.trap_cd = 0.0                       # 바닥 가시에 다시 다치기까지 남은 시간
         self.seek = False                        # 어슬렁거리며 주인공 쪽으로 가는 중인지
         self.step_t = random.random() * 0.4      # 다음 발소리까지 남은 시간 (적마다 어긋나게)
         self.hop = d.get('hop', False)           # 튀는 그림자: 웅크렸다가 뛰어오름
@@ -92,7 +91,7 @@ class Enemy:
         self.hop_from = self.hop_to = (x, y)     # 뛰어오른 곳, 내려앉을 곳
         self.z = 0.0                             # 바닥에서 떠 있는 높이 (px)
         self.boss = d.get('boss', False)         # 보스: 내려찍기가 넓고, 그림자를 불러내고, 다 베이면 큰 그림자로
-        self.keyed = False                       # 추적층: 열쇠를 삼킨 큰 그림자 (머리 위에 열쇠, 쓰러뜨리면 열쇠가 나옴)
+        self.keyed = False                       # 추적층: 열쇠를 가진 큰 그림자 (머리 위에 열쇠, 쓰러뜨리면 열쇠가 나옴)
         self.boss_line = self.boss               # 보스에서 이어진 적인지 (보스 → 큰 그림자 → 그림자, 마지막을 처치하면 열쇠)
         self.summon_t = game_settings.BOSS_SUMMON_CD * 0.5   # 다음 그림자 불러내기까지 남은 시간
         self.dark_cd = game_settings.BOSS_DARK_CD * 0.6   # 보스: 다음 어둠 공격까지 남은 시간
@@ -121,7 +120,7 @@ class Enemy:
         self.seek = False
         if r < 0.1:
             self.dir = (0.0, 0.0)                # 잠깐 멈춰 있기
-        elif r < 0.1 + SEEK_CHANCE and server.player and not self.keyed:   # 열쇠를 삼킨 큰 그림자는 다가오지 않음
+        elif r < 0.1 + SEEK_CHANCE and server.player and not self.keyed:   # 열쇠를 가진 큰 그림자는 다가오지 않음
             self.seek = True                     # 방향은 wander 에서 매번 길 찾기로 정함
         else:
             a = random.uniform(0, math.tau)
@@ -175,7 +174,7 @@ class Enemy:
         """어슬렁거리던 중이면 주인공을 쫓기 시작"""
         if self.state == 'wander':
             p = server.player
-            self.state = 'flee' if self.keyed else 'chase'   # 열쇠를 삼킨 큰 그림자는 맞으면 달아남
+            self.state = 'flee' if self.keyed else 'chase'   # 열쇠를 가진 큰 그림자는 맞으면 달아남
             self.last_seen, self.lost_t = (p.x, p.y), 0.0
             self.show_mark('!')
 
@@ -240,7 +239,7 @@ class Enemy:
     def flee(self, dt, p):
         """빛을 든 빛 도둑, 열쇠를 가진 적: 주인공에게서 달아남. 길잡이(safety_map)에서 값이 가장 작은 이웃 칸으로 가서
         모서리에 갇히지 않고 넓은 쪽으로 빠져나감 (빛 도둑만 느려짐)"""
-        if self.keyed:                                   # 열쇠를 삼킨 큰 그림자: 나를 놓치고 LOSE_TIME 이 지나면 다시 어슬렁
+        if self.keyed:                                   # 열쇠를 가진 큰 그림자: 나를 놓치고 LOSE_TIME 이 지나면 다시 어슬렁
             self.lost_t = 0.0 if self.sees(p) else self.lost_t + dt
             if self.lost_t > game_settings.LOSE_TIME:
                 self.state = 'wander'
@@ -431,7 +430,6 @@ class Enemy:
         self.clock += dt
         self.mark_t = max(0.0, self.mark_t - dt)
         self.expose_t = max(0.0, self.expose_t - dt)
-        self.trap_cd = max(0.0, self.trap_cd - dt)
         if self.hit_t > 0:                       # 맞고 밀려나는 중엔 다른 행동 안 함
             self.hit_t -= dt
             level.move(self, self.kx * dt, self.ky * dt)
@@ -456,7 +454,7 @@ class Enemy:
         if self.state == 'wander':
             self.wander(dt)
             if self.sees(p):
-                self.state = 'flee' if self.keyed else 'chase'   # 열쇠를 삼킨 큰 그림자는 나를 보면 달아남
+                self.state = 'flee' if self.keyed else 'chase'   # 열쇠를 가진 큰 그림자는 나를 보면 달아남
                 self.last_seen, self.lost_t = (p.x, p.y), 0.0
                 self.show_mark('!')
         elif self.state == 'flee':
@@ -556,7 +554,7 @@ class Enemy:
         if self.mark_t > 0:                                         # 게이지가 있으면 그 위에
             say(self.mark, self.x, self.feet() + z + h + (26 if self.max_hp > 1 else 14), 22,
                 'r' if self.mark == '!' else 'g', 'center', 'pixel')
-        if self.keyed:                                              # 추적층: 열쇠를 삼킨 적의 머리 위 열쇠
+        if self.keyed:                                              # 추적층: 열쇠를 가진 적의 머리 위 열쇠
             p = server.player
             near = p and math.hypot(p.x - self.x, p.y - self.y) < server.light_radius()   # 내 빛 안이면 계속 보임
             beat = (self.clock % 3.0) / 0.6                         # 3초마다 0.6초 동안 번쩍 (어둠 속 어디쯤인지 알려 줌)
