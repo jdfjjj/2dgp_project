@@ -1,4 +1,4 @@
-from pico2d import get_events, clear_canvas, update_canvas, SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE, SDLK_F1
+from pico2d import get_events, clear_canvas, update_canvas, SDL_QUIT, SDL_KEYDOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F11
 
 import game_settings
 from game_settings import W, H
@@ -22,6 +22,7 @@ import pause_mode
 import help_mode
 import sounds
 import upgrade_mode
+import screen
 
 
 def init():
@@ -100,6 +101,8 @@ def handle_events():
         elif e.type == SDL_KEYDOWN and e.key == SDLK_F1:
             game_framework.push_mode(help_mode)      # F1: 게임 방법 (게임 위에 띄우고 게임은 멈춤)
             return
+        elif e.type == SDL_KEYDOWN and e.key == SDLK_F11:
+            screen.toggle()                          # F11: 창 ↔ 풀스크린
         else:
             server.player.handle_event(e)
 

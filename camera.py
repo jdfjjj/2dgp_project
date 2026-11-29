@@ -26,7 +26,7 @@ except ImportError:
 
 TILT = math.radians(game_settings.VIEW_TILT)
 COS_T, SIN_T = math.cos(TILT), math.sin(TILT)   # 매번 계산하지 않게 미리 구해 둠 (빠르게)
-VIEW_C, VIEW_UP, VIEW_DOWN = 17, 16, 8          # 화면에 보일 수 있는 칸 범위: 카메라에서 좌우, 위(먼 쪽), 아래(가까운 쪽)
+VIEW_C, VIEW_UP, VIEW_DOWN = 21, 16, 8          # 화면에 보일 수 있는 칸 범위: 카메라에서 좌우, 위(먼 쪽), 아래(가까운 쪽)
 VTX = struct.Struct('<ffBBBBff')                # SDL_Vertex 하나 (위치 x, y, 색 r, g, b, a, 그림 좌표 u, v) = 20바이트
 CENTER_Y = HUD_Y * 0.42                         # 주인공이 보이는 화면 높이 (맵 영역 가운데보다 조금 아래)
 E = 0.01                                        # 타일 그림 가장자리를 살짝 안쪽만 써서 이음매를 숨김

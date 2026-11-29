@@ -2,7 +2,7 @@ import math
 import random
 
 from pico2d import (get_events, clear_canvas, update_canvas, SDL_QUIT, SDL_KEYDOWN,
-                    SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN, SDLK_ESCAPE, SDLK_SPACE, SDLK_RETURN)
+                    SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN, SDLK_ESCAPE, SDLK_SPACE, SDLK_RETURN, SDLK_F11)
 
 import game_settings
 from game_settings import W, H
@@ -14,6 +14,7 @@ import play_mode
 import record
 import help_mode
 import sounds
+import screen
 
 MENU = ['게임 시작', '게임 방법', '게임 종료']
 BTN_W, BTN_H, BTN_Y, BTN_GAP = 280, 44, 330, 62
@@ -80,6 +81,8 @@ def handle_events():
             elif e.key in game_settings.KEY_DOWN:
                 sel = (sel + 1) % len(MENU)
                 sounds.play('ui')
+            elif e.key == SDLK_F11:
+                screen.toggle()                       # 창 ↔ 풀스크린
             elif e.key in (SDLK_SPACE, SDLK_RETURN):
                 go()
             elif e.key == SDLK_ESCAPE:

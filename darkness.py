@@ -30,7 +30,7 @@ def draw_darkness(lights, squash=1.0):
     lights: [(x, y, 반경), ...]  빛 가운데(LIGHT_CORE)는 완전히 밝고, 바깥으로 갈수록 빠르게 어두워짐.
     빛이 여러 개 겹치면 더 밝아짐. squash: 원근 시점에서 바닥의 빛이 세로로 눌려 보이는 비율"""
     global _grid
-    cols, rows = W // CELL + 1, HUD_Y // CELL + 1
+    cols, rows = -(-W // CELL) + 1, -(-HUD_Y // CELL) + 1    # 올림: 화면 너비가 CELL 로 나눠떨어지지 않아도 끝까지 덮음 (1138 = 16 × 71 + 2)
     if _grid is None or _grid[0] != (cols, rows):     # 격자 삼각형 번호는 한 번만 만들어 둠
         idx = []
         for j in range(rows - 1):

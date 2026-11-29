@@ -23,6 +23,7 @@ TIPS = ['빛이 많을수록 멀리 보이지만, 적도 멀리서 알아채요'
         '정해진 수만큼 처치하면 열쇠가 나와요. 열쇠를 들고 맵 위쪽 계단으로 가요']
 img = None
 clock = 0.0
+OX = (W - 960) / 2               # 화면이 960보다 넓으면 배치 전체를 가운데로 옮기는 만큼
 
 
 def init():
@@ -63,31 +64,32 @@ def update():
 
 
 def draw():
+    """게임 방법 화면 (원래 960 너비에 맞춘 배치를 가운데로: 넓은 화면이면 OX 만큼 오른쪽으로)"""
     clear_canvas()
     box('dark', 0, 0, W, H)
     say('게임 방법', W / 2, H - 56, 32, 'l', 'center', 'pixel')
-    say('키', 90, 520, 20, 'y', 'left', 'pixel')
+    say('키', OX + 90, 520, 20, 'y', 'left', 'pixel')
     for i, (key, desc) in enumerate(KEYS):                    # 키 모양 칸 + 설명
         y = 470 - i * 44
-        box('px_gold', 88, y - 16, 192, y + 16, 0.6)
-        box('panel', 90, y - 14, 190, y + 14)
-        say(key, 140, y, 16, 'y', 'center', 'pixel')
-        say(desc, 208, y, 16, 'w', 'left', 'pixel')
-    say('적', 520, 520, 20, 'y', 'left', 'pixel')
+        box('px_gold', OX + 88, y - 16, OX + 192, y + 16, 0.6)
+        box('panel', OX + 90, y - 14, OX + 190, y + 14)
+        say(key, OX + 140, y, 16, 'y', 'center', 'pixel')
+        say(desc, OX + 208, y, 16, 'w', 'left', 'pixel')
+    say('적', OX + 520, 520, 20, 'y', 'left', 'pixel')
     for i, (row, hp, lines) in enumerate(FOES):               # 적 그림 + 체력 칸(벨 수 있는 횟수) + 특징
         yc = 468 - i * 74                                     # 줄 가운데: 그림과 글 묶음을 둘 다 이 높이에 맞춤
         dh = enemy.ENEMY_PX[row] * 2                          # 적마다 다른 그림 키
         if img:
-            img.draw(int(clock * 6) % 4, row, 556 - (16 if row == 3 else 0), yc - dh / 2, dh)   # 큰 그림자는 몸이 넓어서 왼쪽으로
+            img.draw(int(clock * 6) % 4, row, OX + 556 - (16 if row == 3 else 0), yc - dh / 2, dh)   # 큰 그림자는 몸이 넓어서 왼쪽으로
         top = yc + (20 + len(lines) * 22) / 2                 # 체력 칸 + 설명 줄 묶음의 위쪽
         for k in range(hp):
-            box('panel', 620 + k * 14, top - 8, 632 + k * 14, top)
-            box('px_gold', 621 + k * 14, top - 7, 631 + k * 14, top - 1)
+            box('panel', OX + 620 + k * 14, top - 8, OX + 632 + k * 14, top)
+            box('px_gold', OX + 621 + k * 14, top - 7, OX + 631 + k * 14, top - 1)
         for j, line in enumerate(lines):
-            say(line, 620, top - 26 - j * 22, 15, 'p', 'left', 'pixel')
-    box('px_lav', 80, 182, W - 80, 183, 0.3)                  # 구분선
-    say('팁', 90, 158, 20, 'y', 'left', 'pixel')
+            say(line, OX + 620, top - 26 - j * 22, 15, 'p', 'left', 'pixel')
+    box('px_lav', OX + 80, 182, W - OX - 80, 183, 0.3)                  # 구분선
+    say('팁', OX + 90, 158, 20, 'y', 'left', 'pixel')
     for j, tip in enumerate(TIPS):
-        say('·  ' + tip, 90, 124 - j * 30, 16, 'p', 'left', 'pixel')
+        say('·  ' + tip, OX + 90, 124 - j * 30, 16, 'p', 'left', 'pixel')
     say('ESC 닫기', W / 2, 30, 16, 'g', 'center', 'pixel')
     update_canvas()
