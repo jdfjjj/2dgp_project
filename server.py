@@ -279,10 +279,11 @@ def remove_orb(o):
 def orb_hit(e):
     """빛 구슬에 맞은 적은 잠깐 기절 (큰 그림자는 금빛이 됨)"""
     e.stun(game_settings.STUN_TIME)
-    effects.burst(e.x, e.y + 8, 'px_gold', 8)
-    if e.armor and e.expose_t > 0:                 # 큰 그림자·보스 갑옷이 벗겨짐: 몸 가운데에서 금빛 고리가 퍼짐
-        bx, by, _ = e.body()
-        effects.flash2(bx, by, 3, 130)
+    if e.armor:
+        if e.expose_t > 0:                         # 큰 그림자·보스 갑옷이 벗겨짐: 금빛 노출 이펙트 하나만
+            effects.flash2(e.x, e.feet() + 30, 3, 130)
+    else:
+        effects.burst(e.x, e.y + 8, 'px_gold', 8)
     sounds.play('gold' if e.armor else 'hit', 1.0 if e.armor else 0.6)
 
 

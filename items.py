@@ -45,13 +45,16 @@ class Orb:
             bx, by, br = e.body()
             if math.hypot(bx - self.x, by - self.y) < br + self.r:
                 server.orb_hit(e)
-                self.land()
+                self.land(e.armor)
                 return
         if self.dist >= game_settings.ORB_RANGE:
             self.land()
 
-    def land(self):
+    def land(self, quiet=False):
+        """떨어져서 자리를 밝히기 시작. quiet 이면 고리·알갱이·소리 없이 (큰 그림자·보스에 맞으면 금빛 노출 이펙트만 보이게)"""
         self.flying = False
+        if quiet:
+            return
         effects.burst(self.x, self.y, 'px_gold', 10, 90)
         effects.flash(self.x, self.y, 2, 110)            # 바닥에 빛 고리가 퍼짐
         sounds.play('land')
