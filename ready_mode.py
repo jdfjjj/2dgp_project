@@ -86,7 +86,11 @@ def draw():
     box('shade', 0, cy - 115, W, cy + 105, 0.6)                  # 글자 뒤 어두운 띠
     f = server.floor
     say('%d층 - %s' % (f + 1, floors.KIND_NAME[floors.kind(f)]), W / 2, cy + 66, 36, 'l', 'center', 'pixel')
-    goal = '보스를 쓰러뜨리세요' if floors.is_boss(f) else '적 %d마리를 처치하세요' % server.need
+    k = floors.kind(f)
+    goal = {'boss': '보스를 쓰러뜨리세요',
+            'chase': '열쇠를 삼킨 큰 그림자를 쓰러뜨리세요'}.get(k, '적 %d마리를 처치하세요' % server.need)
+    if k == 'dark':
+        goal += '  ·  빛이 빨리 꺼져요'
     say(goal, W / 2, cy + 12, 20, 'w', 'center', 'pixel')
     if clock >= wait:                           # 새로운 적 소개를 읽는 동안은 숫자를 안 띄움
         say(str(math.ceil(game_settings.READY_TIME - (clock - wait))), W / 2, cy - 62, 56, 'y', 'center', 'pixel')

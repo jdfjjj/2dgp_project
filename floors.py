@@ -3,7 +3,7 @@
 import game_settings
 
 BOSS_EVERY = 5                   # 이 층마다 보스층 (5, 10, 15층). 보스는 4주차, 지금은 배경 테마만
-KIND_NAME = {'hunt': '사냥', 'boss': '보스'}     # 층 종류 이름 (4주차에 정전·추적·보스 추가)
+KIND_NAME = {'hunt': '사냥', 'boss': '보스', 'dark': '정전', 'chase': '추적'}
 
 
 def is_boss(f):
@@ -12,8 +12,13 @@ def is_boss(f):
 
 
 def kind(f):
-    """층 종류: 5층마다 보스, 나머지는 사냥 (7번: 3층부터 사냥/사냥/정전, 6층부터 사냥/추적/정전)"""
-    return 'boss' if is_boss(f) else 'hunt'
+    """층 종류: 1~2층 사냥, 5층마다 보스. 3층부터는 (사냥, 사냥, 정전)이 돌아가고 6층부터는 가운데가 추적
+    (3 사냥, 4 정전, 6 추적, 7 정전, 8 사냥, 9 추적, 11 사냥, 12 추적, 13 정전 …)"""
+    if is_boss(f):
+        return 'boss'
+    if f < 2:
+        return 'hunt'
+    return ('hunt', 'chase' if f >= 5 else 'hunt', 'dark')[(f - 1) % 3]
 
 
 def theme(f):
@@ -42,8 +47,9 @@ def need(total):
 
 
 def shards(f):
-    """빛 조각 수: max(4, 8 - f / 2)"""
-    return max(4, 8 - f // 2)
+    """빛 조각 수: max(4, 8 - f / 2), 정전층은 DARK_SHARDS 배"""
+    n = max(4, 8 - f // 2)
+    return round(n * game_settings.DARK_SHARDS) if kind(f) == 'dark' else n
 
 
 def enemy_speed(f):
@@ -57,8 +63,9 @@ def detect_bonus(f):
 
 
 def light_decay(f):
-    """1초에 줄어드는 빛: 0.25 + 층마다 0.03, 최대 0.6"""
-    return min(game_settings.LIGHT_DECAY + 0.03 * f, 0.6)
+    """1초에 줄어드는 빛: 0.25 + 층마다 0.03, 최대 0.6. 정전층은 DARK_DECAY 배"""
+    v = min(game_settings.LIGHT_DECAY + 0.03 * f, 0.6)
+    return v * game_settings.DARK_DECAY if kind(f) == 'dark' else v
 
 
 def spawn_every(f):

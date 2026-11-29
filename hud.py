@@ -51,6 +51,13 @@ def draw_goal(y):
         return
     if floors.is_boss(server.floor):                 # 보스층: 목표는 게임 화면 위쪽 보스 게이지로 (draw_boss_bar)
         return
+    if floors.kind(server.floor) == 'chase':         # 추적층: 열쇠 + 큰 그림자 얼굴 (열쇠를 삼킨 큰 그림자를 찾기)
+        img_draw('glow_y', x - 20, y, 36, 36, 0.4)
+        img_draw('i_key', x - 20, y, 22, 10)
+        img_draw('glow_l', x + 14, y, 38, 38, 0.45)
+        if enemy.Enemy.image:
+            enemy.Enemy.image.draw(0, 3, x + 14, y - 14, 28)
+        return
     img = enemy.Enemy.image
     n = server.need
     x0 = x - (n - 1) * 12.5

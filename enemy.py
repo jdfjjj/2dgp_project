@@ -65,6 +65,7 @@ class Enemy:
         self.hop_from = self.hop_to = (x, y)     # 뛰어오른 곳, 내려앉을 곳
         self.z = 0.0                             # 바닥에서 떠 있는 높이 (px)
         self.boss = d.get('boss', False)         # 보스: 내려찍기가 넓고, 그림자를 불러내고, 다 베이면 큰 그림자로
+        self.keyed = False                       # 추적층: 열쇠를 삼킨 큰 그림자 (머리 위에 열쇠, 쓰러뜨리면 열쇠가 나옴)
         self.boss_line = self.boss               # 보스에서 이어진 적인지 (보스 → 큰 그림자 → 그림자, 마지막을 처치하면 열쇠)
         self.summon_t = game_settings.BOSS_SUMMON_CD * 0.5   # 다음 그림자 불러내기까지 남은 시간
         self.pick_wander()
@@ -469,3 +470,7 @@ class Enemy:
         if self.mark_t > 0:                                         # 게이지가 있으면 그 위에
             say(self.mark, self.x, self.feet() + z + h + (26 if self.max_hp > 1 else 14), 22,
                 'r' if self.mark == '!' else 'g', 'center', 'pixel')
+        if self.keyed:                                              # 추적층: 열쇠를 삼킨 적의 머리 위 열쇠 (어둠 속에서도 보임)
+            ky = self.feet() + z + h + 46 + math.sin(self.clock * 4) * 3
+            img_draw('glow_y', self.x, ky, 44, 44, 0.45 + 0.15 * math.sin(self.clock * 6))
+            img_draw('i_key', self.x, ky, 22, 10)
