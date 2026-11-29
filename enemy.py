@@ -9,6 +9,7 @@ import level
 import server
 import sheet
 import sounds
+import effects
 from draw_util import img_draw, say, box
 
 ENEMY_PX = {0: 16, 1: 16, 2: 20, 3: 30, 4: 44}   # 적 종류(줄)마다 도트 키. 화면에는 2배로 그림
@@ -533,11 +534,15 @@ class Enemy:
             k = 1 - self.dark_wind / game_settings.BOSS_DARK_WINDUP
             s = 240 * (1 - 0.6 * k)
             img_draw('glow_l', self.x, self.y + 30, s, s, 0.25 + 0.5 * k)
-        if self.slam_t > 0:                      # 내려찍기 경고: 범위(가는 테두리 + 꺾쇠) 안에서 원이 커지다 테두리에 닿으면 찍음
+        if self.slam_t > 0:                      # 내려찍기 경고: 이펙트 그림 2 의 불꽃 고리로 (찍을 때 나오는 충격파와 같은 그림)
             k = 1 - self.slam_t / self.stat('SLAM_WINDUP')
-            s = self.stat('SLAM_RADIUS') * 2 * WARN_FIT
-            img_draw('warn', self.x, self.y, s, s, 0.55 + 0.45 * k)
-            img_draw('warn_in', self.x, self.y, s * k, s * k, 0.5 + 0.4 * k)
+            r = self.stat('SLAM_RADIUS')
+            y, size = self.y + r * 0.32, r * 2.3                              # 고리가 범위 끝에 오게 (충격파와 같은 자리·크기)
+            flick = 0.85 + 0.15 * math.sin(self.clock * 25)                   # 불꽃처럼 일렁임
+            if effects.fx2_frame(self.x, y, 0, 3, size, (0.35 + 0.45 * k) * flick):   # 범위: 넓게 퍼진 얇은 불꽃 고리
+                effects.fx2_frame(self.x, y, 0, 1, size * k * 1.18, 0.4 + 0.5 * k)   # 가운데부터 커져서 범위 고리에 닿으면 찍음
+            else:                                                             # 이펙트 그림이 없으면 빨간 원
+                img_draw('warn', self.x, self.y, r * 2, r * 2, 0.3 + 0.5 * k)
 
     def draw_mark(self):
         """어둠 위에 그리는 표시: 쫓아올 때 빛나는 눈, 머리 위 !, ? (어두운 곳에서도 보임)"""

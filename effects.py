@@ -144,6 +144,21 @@ def flash(x, y, row, size, rad=0.0):
         game_world.add_object(Flash(x, y, row, size, rad), game_world.LAYER_FX)
 
 
+def fx2_frame(x, y, row, col, size, alpha):
+    """이펙트 그림 2 (effects2.png) 의 한 장을 그대로 한 번 그림 (빛을 더하는 방식). 그림이 없으면 False"""
+    img = art.fx2
+    if not (art.ok and img) or alpha <= 0.01:
+        return False
+    fw, fh = img.w // 4, img.h // 4
+    if draw_util.CAM:
+        x, y, k = draw_util.CAM.project(x, y)
+        size *= k
+    img.opacify(min(1.0, alpha))
+    img.clip_draw(col * fw, (3 - row) * fh, fw, fh, x + draw_util.OFF[0], y + draw_util.OFF[1], size, size)
+    img.opacify(1.0)
+    return True
+
+
 def flash2(x, y, row, size, time=Flash.TIME):
     """이펙트 그림 2 (effects2.png) 한 번: 0 내려찍기 충격파, 1 빛 조각 반짝임, 2 적 나타남, 3 금빛 노출 (그림이 없으면 아무것도 안 함)"""
     if art.ok and art.fx2:
