@@ -12,6 +12,7 @@ import floors
 import cards
 import sounds
 import shot
+import juice
 
 player = None
 enemies = []
@@ -156,6 +157,11 @@ def shrink(e):
         game_world.remove_object(e)
         effects.dying(e)                           # 큰 몸이 찌그러지며 사라짐
         sounds.play('kill')
+        if e.boss:
+            juice.hitstop(game_settings.STOP_BIG)  # 보스가 큰 그림자로 바뀌는 순간만 잠깐 멈춤
+            juice.shake(game_settings.SHAKE_BOSS, 0.5)
+            juice.flash()
+        juice.shake(game_settings.SHAKE_BIG if e.boss else game_settings.SHAKE_SLAM, 0.35)
         effects.burst(e.x, e.y + 16, 'px_lav', 20, 200)
         effects.burst(e.x, e.y + 16, 'px_gold', 10, 140)
         small = e.__class__('brute' if e.boss else 'blob', e.x, e.y)   # 같은 Enemy 클래스로: 보스는 큰 그림자로, 큰 그림자는 그림자로
@@ -217,6 +223,7 @@ def boss_dark(e):
     global dark_t
     dark_t = game_settings.BOSS_DARK_TIME
     sounds.play('steal')
+    juice.shake(game_settings.SHAKE_BIG, 0.4)      # 보스 어둠이 터지면 크게 흔들림
     effects.burst(e.x, e.y + 30, 'px_lav', 24, 220)
 
 
@@ -308,6 +315,7 @@ def hurt_player(sx, sy, dmg=1):
         return
     p.hearts -= dmg
     sounds.play('hurt')
+    juice.shake(game_settings.SHAKE_HURT, 0.25)   # 맞으면 화면이 흔들림
     p.invuln, p.hurt_t = game_settings.INVULN_TIME, game_settings.HURT_TIME
     dx, dy = p.x - sx, p.y - sy
     d = max(1.0, math.hypot(dx, dy))
@@ -374,6 +382,7 @@ def slam(e):
     """큰 그림자의 내려찍기: 빨간 원 안에 있으면 하트 2개"""
     effects.burst(e.x, e.y, 'px_red', 16, 180)
     sounds.play('slam')
+    juice.shake(game_settings.SHAKE_BIG if e.boss else game_settings.SHAKE_SLAM, 0.35)   # 내려찍으면 크게 흔들림
     p = player
     if math.hypot(p.x - e.x, p.y - e.y) < e.stat('SLAM_RADIUS'):
         hurt_player(e.x, e.y, e.stat('SLAM_DMG'))

@@ -11,29 +11,29 @@ try:
 except ImportError:
     import pico2d as _pc
 
+import camera
 import game_settings
 import server
 from game_settings import W, H, HUD_Y
 
 VTX = struct.Struct('<ffBBBBff')                   # SDL_Vertex 하나 (위치 x, y, 색 r, g, b, a, 그림 좌표 u, v)
-RED = (170, 10, 20)                                # 테두리 색
-IDX = (0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7)   # 바깥 네모와 안쪽 네모 사이 네 띠
+RED = (230, 25, 35)                                # 테두리 색 (선명한 빨강)
+GRID_X, GRID_Y = 24, 14                            # 붉은 테두리를 그리는 격자 칸 수 (가로, 세로)
+_idx = None                                        # 격자 삼각형 번호 (한 번만 만듦)
 level = 0.0                                        # 지금 긴장도 0~1 (가장 가까운 쫓아오는 적까지 거리로)
 beat_t = 0.0                                       # 다음 심장 소리까지 남은 시간
 pulse = 0.0                                        # 심장이 막 뛴 정도 1 → 0 (테두리가 붉게 진해졌다가 빠짐)
 
 
 def danger():
-    """가장 가까운 쫓아오는 적까지 거리로 긴장도 0~1 (TENSE_RANGE 밖이면 0). 쓰러졌거나 계단을 오르면 0"""
+    """쫓아오는 적이 TENSE_RANGE 안에 하나라도 있으면 1, 없으면 0 (거리와 상관없이 똑같이 빨개짐). 쓰러졌거나 계단을 오르면 0"""
     p = server.player
     if p is None or p.hearts <= 0 or server.ascend_t > 0 or server.cleared:
         return 0.0
-    best = 0.0
     for e in server.enemies:
-        if e.state != 'chase' or e.stun_t > 0:
-            continue
-        best = max(best, 1 - math.hypot(e.x - p.x, e.y - p.y) / game_settings.TENSE_RANGE)
-    return best
+        if e.state == 'chase' and e.stun_t <= 0 and math.hypot(e.x - p.x, e.y - p.y) < game_settings.TENSE_RANGE:
+            return 1.0
+    return 0.0
 
 
 def update(dt):
@@ -51,16 +51,31 @@ def update(dt):
 
 
 def draw():
-    """게임 화면(정보창 아래) 테두리를 붉게: 바깥은 진하고 안쪽 TENSE_EDGE 까지 투명해짐. 심장이 뛸 때 진해짐"""
-    a = int(255 * min(1.0, level * (0.25 + 0.45 * pulse)))
+    """게임 화면(정보창 아래)을 둥글게 붉힘: 주인공이 보이는 자리(화면 가운데 아래쪽)에서 멀수록 붉고, 가운데는 투명.
+    작은 격자의 꼭짓점마다 투명도를 정해서 SDL_RenderGeometry 한 번으로 그림 (부드럽게 이어짐)"""
+    global _idx
+    a = 255 * game_settings.TENSE_ALPHA * level
     if a <= 2:
         return
-    e = game_settings.TENSE_EDGE
-    y0, y1 = H - HUD_Y, H                                          # SDL 은 위에서 아래로 y 증가: 게임 화면 위·아래 끝
-    pts = [(0, y0, a), (W, y0, a), (W, y1, a), (0, y1, a),         # 바깥 네모 (진함)
-           (e, y0 + e, 0), (W - e, y0 + e, 0), (W - e, y1 - e, 0), (e, y1 - e, 0)]   # 안쪽 네모 (투명)
-    data = b''.join([VTX.pack(x, y, RED[0], RED[1], RED[2], al, 0.0, 0.0) for x, y, al in pts])
-    verts = (sdl2.SDL_Vertex * 8).from_buffer_copy(data)
-    idx = (ctypes.c_int * len(IDX))(*IDX)
+    nx, ny = GRID_X + 1, GRID_Y + 1
+    if _idx is None:                                              # 격자 삼각형 번호는 한 번만 만들어 둠
+        idx = []
+        for j in range(GRID_Y):
+            for i in range(GRID_X):
+                k = j * nx + i
+                idx += (k, k + 1, k + nx + 1, k, k + nx + 1, k + nx)
+        _idx = ((ctypes.c_int * len(idx))(*idx), len(idx))
+    top = H - HUD_Y                                               # SDL 은 위에서 아래로 y 증가: 게임 화면 위쪽 끝
+    cx, cy = W / 2, H - camera.CENTER_Y                           # 주인공이 보이는 자리
+    rx, ry = W / 2, HUD_Y / 2
+    lo, hi = game_settings.TENSE_INNER, game_settings.TENSE_OUTER
+    out = []
+    for j in range(ny):
+        y = top + HUD_Y * j / GRID_Y
+        for i in range(nx):
+            x = W * i / GRID_X
+            t = max(0.0, min(1.0, (math.hypot((x - cx) / rx, (y - cy) / ry) - lo) / (hi - lo)))
+            out.append(VTX.pack(x, y, RED[0], RED[1], RED[2], int(a * t * t * (3 - 2 * t)), 0.0, 0.0))
+    verts = (sdl2.SDL_Vertex * (nx * ny)).from_buffer_copy(b''.join(out))
     sdl2.SDL_SetRenderDrawBlendMode(_pc.renderer, sdl2.SDL_BLENDMODE_BLEND)
-    sdl2.SDL_RenderGeometry(_pc.renderer, None, verts, 8, idx, len(IDX))
+    sdl2.SDL_RenderGeometry(_pc.renderer, None, verts, nx * ny, _idx[0], _idx[1])

@@ -75,6 +75,7 @@ PLATE_W, PLATE_STRETCH = 1.15, 1.25             # AI 바닥 가시 판 너비 (�
 HOLE, HOLE_COL = 0.1, (14, 10, 20)              # 가시 구멍 반지름 (타일), 색
 cx = cz = 0.0                                   # 카메라가 보는 곳 (타일 단위, z는 아래쪽 줄일수록 큼)
 _decor = (None, [], [])                         # (맵, 해골 자리, 촛대 자리): 층마다 한 번만 계산
+_floor_eq = {}                                  # AI 바닥 그림 4종의 밝기 맞춤 배율 (한 번만 계산)
 
 
 def look_at(x, y):
@@ -426,6 +427,21 @@ def floor_name(c, r):
     return 't_floor%d%s' % (level.theme, 'b' if (c * 7 + r * 13) % 11 == 0 else 'a')
 
 
+def floor_shade(name):
+    """AI 바닥 그림 4종의 밝기를 가장 어두운 것에 맞추는 배율 (그림마다 밝기가 달라 2×2칸 경계가 네모 줄처럼 보이지 않게).
+    처음 한 번만 escape_assets 의 그림 평균 색으로 계산. 코드로 그린 타일이면 1.0"""
+    if not _floor_eq and art.ok and AI_TILES:
+        lum = {}
+        for i in range(4):
+            n = 'a_floor%d' % i
+            c = art._avg_color([n])
+            lum[n] = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] if c else 0.0
+        lo = min((v for v in lum.values() if v > 0), default=0.0)
+        for n, v in lum.items():
+            _floor_eq[n] = lo / v if v > 0 and lo > 0 else 1.0
+    return _floor_eq.get(name, 1.0)
+
+
 def floor_uv(c, r):
     """AI 바닥 그림 한 칸은 게임 타일 2 × 2 를 덮음: 이 타일이 쓰는 4분의 1 영역 (코드 타일이면 전체)"""
     if not (art.ok and AI_TILES):
@@ -494,7 +510,7 @@ def draw_floor():
             if not name:
                 continue
             floors.get(name).quad([(c, r, 0), (c + 1, r, 0), (c + 1, r + 1, 0), (c, r + 1, 0)],
-                                  floor_uv(c, r), 1.0)
+                                  floor_uv(c, r), floor_shade(name))
             if art.ok and AI_TILES and not art.spike_ok and level.grid[r][c] == '^':
                 for oz in SPOTS:
                     for ox in SPOTS:
