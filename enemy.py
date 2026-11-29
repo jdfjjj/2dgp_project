@@ -13,7 +13,7 @@ from draw_util import img_draw, say, box
 
 ENEMY_PX = {0: 16, 1: 16, 2: 20, 3: 30, 4: 44}   # 적 종류(줄)마다 도트 키. 화면에는 2배로 그림
 WANDER_TIME = (1.0, 2.5)                         # 한 방향으로 어슬렁거리는 시간 (초)
-SEEK_CHANCE = 0.8                                # 어슬렁거릴 때 주인공 쪽으로 방향을 잡을 확률
+SEEK_CHANCE = 0.65                               # 어슬렁거릴 때 주인공 쪽으로 방향을 잡을 확률
 MARK_TIME = 0.9                                  # 머리 위 !, ? 가 떠 있는 시간 (초)
 KNOCK_SPEED = 260                                # 맞았을 때 밀려나는 속도 (px/s)
 HOP_WALL = '#SEU'                                # 튀는 그림자가 뛰어넘지 못하는 칸 (벽, 가시벽, 출구)

@@ -79,15 +79,15 @@ EXIT_STAIR_H = 1.8               # 출구 계단 꼭대기 높이 (타일)
 EXIT_STAIR_LEN = 2.4             # 위쪽 출구: 담 틈 가운데에서 계단 꼭대기까지 걸어가는 거리 (타일)
 CELL = 16                        # 어둠 칸 크기 (버벅이면 24로)
 LIGHT_CORE = 0.2                 # 빛 반경 중 완전히 밝은 가운데 비율 (바깥으로 갈수록 빠르게 어두워짐)
-LIGHT_FLICKER = 0.05             # 주인공 빛이 횃불처럼 커졌다 작아지는 정도 (0.02 = 거의 안 보임)
-LIGHT_SWAY = 2                   # 주인공 빛 가운데가 흔들리는 정도 (px)
+LIGHT_FLICKER = 0.025             # 주인공 빛이 횃불처럼 커졌다 작아지는 정도 (0.02 = 거의 안 보임)
+LIGHT_SWAY = 1                   # 주인공 빛 가운데가 흔들리는 정도 (px)
 WALL_SHADOW = False              # True면 벽 뒤에는 주인공 빛이 안 닿음 (벽 그림자)
 DUST_N = 3                       # 빛 속 먼지: 칸 몇 개에 하나꼴로 먼지 알갱이 (클수록 적음)
 DUST_A = 0.5                     # 빛 속 먼지 밝기
 ABYSS_HIGH = (120, 66, 190)      # 탑 바깥 심연: 높이 올라갈수록 일렁임이 이 색(밝은 보라)에 가까워짐
 ABYSS_TOP_FLOOR = 15             # 이 층에서 심연이 가장 밝아짐
 PLAYER_SCALE = 2
-BASE_STATS = dict(speed=kmph_to_pps(PLAYER_SPEED_KMPH), light_cap=20.0, sight=190.0,
+BASE_STATS = dict(speed=kmph_to_pps(PLAYER_SPEED_KMPH), light_cap=20.0, sight=150.0,
                   reach=72.0, arc=110.0, slash_cd=0.42, dmg=1,       # 공격 사거리, 각도, 대기시간, 피해
                   throw_cost=1.5, throw_cd=0.35, orb_life=5.0)     # 던지기 비용, 대기시간, 빛 구슬 지속시간
 
@@ -128,7 +128,7 @@ KILL_LIGHT = 1                   # 적을 처치하면 차는 빛
 THIEF_STEAL = 3                  # 빛 도둑이 훔치는 빛
 THIEF_SLOW = 0.65                # 빛을 들고 달아날 때 속도 배율
 THIEF_LIGHT = 40                 # 훔친 빛을 든 빛 도둑 주변이 밝은 반경 (px)
-EXPOSE_TIME = 4.0                # 빛 구슬에 맞은 큰 그림자의 갑옷이 벗겨지는 시간 (초)
+EXPOSE_TIME = 5.0                # 빛 구슬에 맞은 큰 그림자의 갑옷이 벗겨지는 시간 (초)
 SLAM_RANGE = 70                  # 이 거리 안이면 내려찍기 준비 (px)
 SLAM_RADIUS = 88                 # 내려찍기 범위 (px)
 SLAM_WINDUP = 0.75               # 빨간 원을 보여 주는 시간 (초)
