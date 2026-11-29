@@ -29,16 +29,19 @@ def theme(f):
 
 
 def enemy_kinds(f):
-    """층 시작 때 놓을 적 목록.
-    그림자 min(3 + f, 8) 중에서 2층부터 min(1 + f / 2, 4) 마리는 튀는 그림자,
-    빛 도둑 3층부터 min(1 + (f - 2) / 2, 4), 큰 그림자 4층부터 min(1 + (f - 3) / 3, 3)"""
-    if is_boss(f):                                   # 보스층: 보스 + 그림자 둘 (증원 없음, 보스가 불러냄)
-        return ['boss'] + ['blob'] * 2
-    shadows = min(3 + f, 8)
-    hoppers = min(1 + f // 2, 4) if f >= 1 else 0
-    thieves = min(1 + (f - 2) // 2, 4) if f >= 2 else 0
-    brutes = min(1 + (f - 3) // 3, 3) if f >= 3 else 0
-    return ['blob'] * (shadows - hoppers) + ['hopper'] * hoppers + ['thief'] * thieves + ['brute'] * brutes
+    """층 시작 때 놓을 적 목록 (끝없이 조금씩 늘어남).
+    적 수: 9층까지 층마다 1마리 (3 + f), 그 뒤로는 2층마다 1마리 (11 + (f - 8) / 2)
+    그중 튀는 그림자 2층부터 min(1 + (f - 1) / 4, 4), 빛 도둑 3층부터 min(1 + (f - 2) / 4, 4),
+    큰 그림자 4층부터 min(1 + (f - 3) / 4, 3), 나머지는 그림자.
+    보스층: 보스 + 그림자 (5층 2마리, 보스층마다 1마리씩 더)"""
+    if is_boss(f):                                   # 보스층: 증원 없음, 보스가 불러냄
+        return ['boss'] + ['blob'] * (1 + (f + 1) // BOSS_EVERY)
+    total = 3 + f if f <= 8 else 11 + (f - 8) // 2
+    hoppers = min(1 + (f - 1) // 4, 4) if f >= 1 else 0
+    thieves = min(1 + (f - 2) // 4, 4) if f >= 2 else 0
+    brutes = min(1 + (f - 3) // 4, 3) if f >= 3 else 0
+    blobs = total - hoppers - thieves - brutes
+    return ['blob'] * blobs + ['hopper'] * hoppers + ['thief'] * thieves + ['brute'] * brutes
 
 
 def need(total):
@@ -53,8 +56,8 @@ def shards(f):
 
 
 def enemy_speed(f):
-    """적 속도 배율: min(1 + 0.05f, 1.5)"""
-    return min(1 + 0.05 * f, 1.5)
+    """적 속도 배율: 11층까지 1 + 0.05f (최대 1.5), 그 뒤로 층마다 0.01씩 더"""
+    return min(1 + 0.05 * f, 1.5) + 0.01 * max(0, f - 10)
 
 
 def detect_bonus(f):
@@ -63,11 +66,11 @@ def detect_bonus(f):
 
 
 def light_decay(f):
-    """1초에 줄어드는 빛: 0.25 + 층마다 0.03, 최대 0.6. 정전층은 DARK_DECAY 배"""
-    v = min(game_settings.LIGHT_DECAY + 0.03 * f, 0.6)
+    """1초에 줄어드는 빛: 11층까지 0.25 + 층마다 0.03 (최대 0.55), 그 뒤로 층마다 0.015씩 더. 정전층은 DARK_DECAY 배"""
+    v = min(game_settings.LIGHT_DECAY + 0.03 * f, 0.55) + 0.015 * max(0, f - 10)
     return v * game_settings.DARK_DECAY if kind(f) == 'dark' else v
 
 
 def spawn_every(f):
-    """적 증원 주기 (초): max(4, 11 - 0.7f)"""
-    return max(4.0, 11 - 0.7 * f)
+    """적 증원 주기 (초): 11층까지 max(4, 11 - 0.7f), 그 뒤로 층마다 0.1초씩 빨라짐 (2초보다는 안 빨라짐)"""
+    return max(2.0, max(4.0, 11 - 0.7 * f) - 0.1 * max(0, f - 10))
