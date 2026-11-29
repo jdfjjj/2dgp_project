@@ -19,6 +19,20 @@ def _clear_black():
     SDL_RenderClear(renderer)
 
 
+def prepare():
+    """캔버스를 열기 전에 한 번: 창을 처음부터 풀스크린으로 만들게 함 (작은 창이 잠깐 떴다가 커지지 않게).
+    pico2d.open_canvas 가 쓰는 SDL_CreateWindow 를 잠깐 감싸서 풀스크린 옵션을 붙임"""
+    global full
+    if not game_settings.FULLSCREEN:
+        return
+    create = _pc.SDL_CreateWindow
+
+    def create_full(title, x, y, w, h, flags):
+        return create(title, x, y, w, h, flags | sdl2.SDL_WINDOW_FULLSCREEN_DESKTOP)
+    _pc.SDL_CreateWindow = create_full
+    full = True
+
+
 def setup():
     """캔버스를 연 뒤에 한 번: 논리 크기를 1138×640 (16:9) 으로 정하고, 화면 지우기를 검은색으로, 설정이 켜져 있으면 풀스크린"""
     sdl2.SDL_RenderSetLogicalSize(_pc.renderer, game_settings.W, game_settings.H)

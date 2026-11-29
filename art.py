@@ -12,7 +12,7 @@ import resources
 import sheet
 import draw_util
 
-ART_VER = 6                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
+ART_VER = 7                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
 TILE_PX = 64                     # 줄인 타일 그림 한 칸 크기 (px)
 FLOOR_PX = 64                    # 바닥 그림 한 칸 크기 (게임 타일 2 × 2 를 덮음). 작을수록 무늬가 굵고 덜 어지러움
 PROP_PX = 64                     # 소품 그림 높이 (px)
@@ -118,11 +118,35 @@ def _make(name, src_file, col, row, size, kind):
 
 
 EDGE_SKIP = 6                    # 칸 가장자리에서 무시할 두께 (px): 칸 사이 구분선이 그림으로 잡히지 않게
+FRINGE_PASS = 2                  # 분홍 배경을 지운 뒤, 배경 바로 옆에 남은 자홍빛 점을 몇 겹 더 지울지
 
 
 def _is_bg(r, g, b, a):
     """배경인지: 거의 투명하거나, 분홍(#FF00FF 근처)이거나, 거의 흰색"""
     return a <= 40 or min(r, g, b) > 225 or (r > 150 and b > 150 and g < 120 and r - g > 70 and b - g > 70)
+
+
+def _is_fringe(r, g, b):
+    """분홍 배경과 그림 사이에 섞여 남은 자홍빛 가장자리인지 (보라·금색 테두리는 초록이 높아서 아님)"""
+    return r > 80 and b > 80 and g < 100 and r - g > 40 and b - g > 40
+
+
+def _defringe(w, px, x0, y0, cw, ch, bg, passes=FRINGE_PASS):
+    """배경 바로 옆의 자홍빛 점을 배경으로 바꿈 (passes 번 반복: 바깥부터 한 겹씩). 배경 표시(bg)를 고쳐서 돌려줌"""
+    for _ in range(passes):
+        edge = []
+        for y in range(1, ch - 1):
+            row = y * cw
+            for x in range(1, cw - 1):
+                k = row + x
+                if bg[k] or not (bg[k - 1] or bg[k + 1] or bg[k - cw] or bg[k + cw]):
+                    continue
+                i = ((y0 + y) * w + x0 + x) * 4
+                if _is_fringe(px[i], px[i + 1], px[i + 2]):
+                    edge.append(k)
+        for k in edge:
+            bg[k] = 1
+    return bg
 
 
 def _flood(w, px, x0, y0, cw, ch):
@@ -218,7 +242,8 @@ def _cut_frames(src_file, prefix, groups, tone=None):
     cw, ch = w // 2, h // 2
     i = 0
     for cells, ow in groups:
-        masks = [_flood(w, px, c * cw, r * ch, cw, ch) for c, r in cells]
+        masks = [_defringe(w, px, c * cw, r * ch, cw, ch, _flood(w, px, c * cw, r * ch, cw, ch))
+                 for c, r in cells]                            # 배경 지우기 + 가장자리 자홍빛 점까지
         left, top, right, bottom = cw, ch, -1, -1              # 묶음 안의 그림을 모두 감싸는 영역
         for bg in masks:
             for y in range(0, ch, 2):

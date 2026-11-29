@@ -63,6 +63,27 @@ def shade_fn(p, rad):
     return lit
 
 
+def draw_dust(p, rad, t, cells):
+    """빛 속 먼지 (어둠 위에 그림): 주인공 빛 안의 바닥 칸 몇 개에 하나씩 작은 먼지가 천천히 떠다니며 반짝임.
+    빛 가운데일수록 밝고 가장자리로 갈수록 사라짐. 벽 그림자가 켜져 있으면 빛이 닿는 칸에만"""
+    tile = game_settings.TILE
+    pc, pr = level.cell_of(p.x, p.y)
+    n = int(rad / tile) + 1
+    for r in range(pr - n, pr + n + 1):
+        for c in range(pc - n, pc + n + 1):
+            h = (c * 73 + r * 151) % 97
+            if h % game_settings.DUST_N or (cells is not None and (c, r) not in cells):
+                continue
+            x = (c + 0.5) * tile + math.sin(t * 0.4 + h) * tile * 0.6
+            y = game_settings.HUD_Y - (r + 0.5) * tile + math.sin(t * 0.3 + h * 1.7) * tile * 0.6 + 20
+            d = math.hypot(x - p.x, y - p.y - 20) / rad
+            if d >= 1.0:
+                continue
+            a = game_settings.DUST_A * (1 - d) * (0.5 + 0.5 * math.sin(t * 2.0 + h))   # 가운데일수록 밝고, 천천히 반짝임
+            img_draw('glow_y', x, y, 6, 6, a)
+            img_draw('px_white', x, y, 2, 2, a)
+
+
 def draw_darkness(lights, squash=1.0, shade=None):
     """화면을 CELL 간격 격자로 나눠서, 격자 점마다 빛들을 기준으로 어둠의 진하기를 정하고
     SDL_RenderGeometry 한 번으로 그림 (점 사이는 부드럽게 이어짐).
@@ -124,6 +145,8 @@ class Darkness:
             draw_util.CAM = camera
             camera.candle_glows(t)                                        # 촛불 자리의 따뜻한 빛 번짐
             camera.abyss_motes(t)                                         # 심연에서 떠오르는 보랏빛 알갱이
+            if server.ascend_t <= 0 and not server.cleared:
+                draw_dust(p, rad, t, lit_cells(p, rad) if shade else None)   # 빛 속 먼지
         else:
             draw_darkness(lights)
         if server.ascend_t > 0:

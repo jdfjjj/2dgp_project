@@ -91,7 +91,7 @@ class Enemy:
         self.seek = False
         if r < 0.1:
             self.dir = (0.0, 0.0)                # 잠깐 멈춰 있기
-        elif r < 0.1 + SEEK_CHANCE and server.player:
+        elif r < 0.1 + SEEK_CHANCE and server.player and not self.keyed:   # 열쇠를 삼킨 큰 그림자는 다가오지 않음
             self.seek = True                     # 방향은 wander 에서 매번 길 찾기로 정함
         else:
             a = random.uniform(0, math.tau)
@@ -145,7 +145,7 @@ class Enemy:
         """어슬렁거리던 중이면 주인공을 쫓기 시작"""
         if self.state == 'wander':
             p = server.player
-            self.state = 'chase'
+            self.state = 'flee' if self.keyed else 'chase'   # 열쇠를 삼킨 큰 그림자는 맞으면 달아남
             self.last_seen, self.lost_t = (p.x, p.y), 0.0
             self.show_mark('!')
 
@@ -209,9 +209,15 @@ class Enemy:
 
     def flee(self, dt, p):
         """빛을 든 빛 도둑: 주인공 반대쪽으로 달아남 (느려짐)"""
+        if self.keyed:                                   # 열쇠를 삼킨 큰 그림자: 나를 놓치고 LOSE_TIME 이 지나면 다시 어슬렁
+            self.lost_t = 0.0 if self.sees(p) else self.lost_t + dt
+            if self.lost_t > game_settings.LOSE_TIME:
+                self.state = 'wander'
+                self.pick_wander()
+                return
         dx, dy = self.x - p.x, self.y - p.y
         d = max(1.0, math.hypot(dx, dy))
-        s = self.chase_speed * game_settings.THIEF_SLOW * dt
+        s = self.chase_speed * (game_settings.THIEF_SLOW if self.kind == 'thief' else 1.0) * dt   # 빛 도둑만 느려짐
         ox, oy = self.x, self.y
         self.step(dx / d * s, dy / d * s)
         if abs(self.x - ox) + abs(self.y - oy) < 0.01:      # 벽에 막히면 옆으로 비켜 감
@@ -374,7 +380,7 @@ class Enemy:
         if self.state == 'wander':
             self.wander(dt)
             if self.sees(p):
-                self.state = 'chase'
+                self.state = 'flee' if self.keyed else 'chase'   # 열쇠를 삼킨 큰 그림자는 나를 보면 달아남
                 self.last_seen, self.lost_t = (p.x, p.y), 0.0
                 self.show_mark('!')
         elif self.state == 'flee':
@@ -470,7 +476,12 @@ class Enemy:
         if self.mark_t > 0:                                         # 게이지가 있으면 그 위에
             say(self.mark, self.x, self.feet() + z + h + (26 if self.max_hp > 1 else 14), 22,
                 'r' if self.mark == '!' else 'g', 'center', 'pixel')
-        if self.keyed:                                              # 추적층: 열쇠를 삼킨 적의 머리 위 열쇠 (어둠 속에서도 보임)
-            ky = self.feet() + z + h + 46 + math.sin(self.clock * 4) * 3
-            img_draw('glow_y', self.x, ky, 44, 44, 0.45 + 0.15 * math.sin(self.clock * 6))
-            img_draw('i_key', self.x, ky, 22, 10)
+        if self.keyed:                                              # 추적층: 열쇠를 삼킨 적의 머리 위 열쇠
+            p = server.player
+            near = p and math.hypot(p.x - self.x, p.y - self.y) < server.light_radius()   # 내 빛 안이면 계속 보임
+            beat = (self.clock % 3.0) / 0.6                         # 3초마다 0.6초 동안 번쩍 (어둠 속 어디쯤인지 알려 줌)
+            a = 1.0 if near else (math.sin(beat * math.pi) if beat < 1 else 0.0)
+            if a > 0.01:
+                ky = self.feet() + z + h + 46 + math.sin(self.clock * 4) * 3
+                img_draw('glow_y', self.x, ky, 44 + 30 * (1 - a), 44 + 30 * (1 - a), 0.45 * a + 0.15 * a * math.sin(self.clock * 6))
+                img_draw('i_key', self.x, ky, 22, 10, a)

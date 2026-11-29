@@ -200,10 +200,13 @@ def wall_tex(c, r, part):
 
 
 def abyss_col(x, z):
-    """벽 윗면 한 점의 심연 색: 시간에 따라 보랏빛이 천천히 일렁임"""
+    """벽 윗면·탑 바깥 한 점의 심연 색: 시간에 따라 보랏빛이 천천히 일렁임.
+    층이 올라갈수록 밝을 때 색이 ABYSS_HIGH(밝은 보라)에 가까워짐 (꼭대기에 가까워질수록 빛에 가까워지는 느낌)"""
     k = 0.5 + 0.5 * math.sin(level.clock * 1.3 + x * 0.9 + z * 1.7)
     k *= k
-    return tuple(a + (b - a) * k for a, b in zip(ABYSS_DARK, ABYSS_LIT))
+    f = min(1.0, server.floor / game_settings.ABYSS_TOP_FLOOR)
+    lit = tuple(a + (b - a) * f for a, b in zip(ABYSS_LIT, game_settings.ABYSS_HIGH))
+    return tuple(a + (b - a) * k for a, b in zip(ABYSS_DARK, lit))
 
 
 def abyss_motes(t):

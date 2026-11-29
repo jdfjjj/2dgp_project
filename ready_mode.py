@@ -85,15 +85,20 @@ def draw():
     cy = HUD_Y / 2
     box('shade', 0, cy - 115, W, cy + 105, 0.6)                  # 글자 뒤 어두운 띠
     f = server.floor
-    say('%d층 - %s' % (f + 1, floors.KIND_NAME[floors.kind(f)]), W / 2, cy + 66, 36, 'l', 'center', 'pixel')
     k = floors.kind(f)
+    sp = 14 if k == 'dark' else 0                                # 정전층은 경고 줄이 하나 더 있어서 위아래로 벌림
+    say('%d층 - %s' % (f + 1, floors.KIND_NAME[k]), W / 2, cy + 66 + sp, 36, 'l', 'center', 'pixel')
     goal = {'boss': '보스를 쓰러뜨리세요',
-            'chase': '열쇠를 삼킨 큰 그림자를 쓰러뜨리세요'}.get(k, '적 %d마리를 처치하세요' % server.need)
-    if k == 'dark':
-        goal += '  ·  빛이 빨리 꺼져요'
-    say(goal, W / 2, cy + 12, 20, 'w', 'center', 'pixel')
-    if clock >= wait:                           # 새로운 적 소개를 읽는 동안은 숫자를 안 띄움
-        say(str(math.ceil(game_settings.READY_TIME - (clock - wait))), W / 2, cy - 62, 56, 'y', 'center', 'pixel')
+            'chase': '열쇠를 삼킨 적을 찾아 쓰러뜨리세요'}.get(k, '적 %d마리를 처치하세요' % server.need)
+    say(goal, W / 2, cy + 12 + sp, 20, 'w', 'center', 'pixel')
+    if k == 'dark':                                              # 정전층 경고: 목표 아래에 빛 아이콘 + 빨간 글씨, 뒤에 빨간 빛이 맥박처럼 깜빡임
+        beat = 0.5 + 0.5 * math.sin(clock * 6)                   # 0 → 1 → 0 (1초에 한 번쯤)
+        img_draw('glow_r', W / 2, cy - 4, 300, 40, 0.15 + 0.45 * beat)    # 글자 뒤에 넓게
+        img_draw('glow_r', W / 2 - 80, cy - 4, 30, 30, 0.4 + 0.5 * beat)
+        img_draw('i_light', W / 2 - 80, cy - 4, 16, 16)
+        say('빛이 빨리 꺼져요', W / 2 + 10, cy - 4, 18, 'r', 'center', 'pixel')
+    if clock >= wait:                                            # 새로운 적 소개를 읽는 동안은 숫자를 안 띄움
+        say(str(math.ceil(game_settings.READY_TIME - (clock - wait))), W / 2, cy - 62 - sp / 2, 56, 'y', 'center', 'pixel')
     intro = INTRO.get(f)
     if intro:
         draw_intro(intro)

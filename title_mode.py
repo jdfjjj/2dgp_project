@@ -19,13 +19,14 @@ import screen
 MENU = ['게임 시작', '게임 방법', '게임 종료']
 BTN_W, BTN_H, BTN_Y, BTN_GAP = 280, 44, 330, 62
 
+OX = (W - 960) / 2                           # 화면이 960보다 넓으면 주인공·적·빈 구역을 가운데로 옮기는 만큼
 _rng = random.Random(7)
 ICONS = []                                   # 배경에 떠다니는 빛 조각과 그림자
 while len(ICONS) < 24:
     ix, iy = _rng.uniform(30, W - 30), _rng.uniform(30, H - 30)
-    if (110 < ix < 850 and 420 < iy < 580) or (300 < ix < 660 and 120 < iy < 380):
+    if (110 < ix - OX < 850 and 420 < iy < 580) or (300 < ix - OX < 660 and 120 < iy < 380):
         continue
-    if (100 < ix < 290 and 110 < iy < 330) or (670 < ix < 860 and 110 < iy < 330):
+    if (100 < ix - OX < 290 and 110 < iy < 330) or (670 < ix - OX < 860 and 110 < iy < 330):
         continue
     ICONS.append((ix, iy, _rng.choice(('shard', 'shadow')), _rng.uniform(0, 6.28)))
 
@@ -135,7 +136,7 @@ def draw():
         fx = (i * 300 + t * 12) % (W + 400) - 200
         img_draw('glow_l', fx, 150, 520, 90, 0.06)
 
-    hx, hy = 190, 160                                    # 주인공 + 손의 빛
+    hx, hy = 190 + OX, 160                              # 주인공 + 손의 빛
     bob = math.sin(t * 1.5) * 1.5                        # 아주 천천히 숨쉬듯
     lx, ly = hx + 34, hy + 28 + bob                      # 손의 빛 위치 (앞모습 기준)
     flick = 0.7 + 0.15 * math.sin(t * 11)                # 빛이 살짝 일렁임
@@ -147,7 +148,7 @@ def draw():
     img_draw('glow_y', lx, ly, 22, 22, 0.9)              # 밝은 중심
     img_draw('glow_w', lx, ly, 10, 10, 0.85 + 0.1 * math.sin(t * 11))   # 하얀 심지
 
-    ex, ey = 770, 160                                    # 적 (어둠 쪽)
+    ex, ey = 770 + OX, 160                              # 적 (어둠 쪽)
     img_draw('shadow', ex, ey + 2, 80, 12, 0.9)
     if foes:
         foes.draw(0, 3, ex, ey + math.sin(t * 3) * 3, 104, alpha=0.55)

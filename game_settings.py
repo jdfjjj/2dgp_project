@@ -2,7 +2,26 @@ import os
 from pico2d import SDLK_w, SDLK_a, SDLK_s, SDLK_d, SDLK_SPACE
 
 # ─────────── 화면 / 경로 ───────────
-W, H = 1138, 640                # 16:9 (세로 640 그대로, 가로를 넓혀서 풀스크린에서 꽉 차게)
+def _screen_width():
+    """게임 화면 너비: 세로 640 은 그대로 두고 가로를 모니터 비율에 맞춤 (풀스크린에서 검은 띠가 안 생기게).
+    16:9 → 1138, 16:10 → 1024, 3:2 → 960. 너무 좁거나 넓으면 960~1280 안으로. 모니터를 못 읽으면 1138"""
+    try:
+        import ctypes
+        import sdl2
+    except ImportError as exc:
+        print('[game_settings] 모니터 해상도를 읽지 못했습니다: %s' % exc)
+        return 1138
+    if sdl2.SDL_Init(sdl2.SDL_INIT_VIDEO) != 0:
+        print('[game_settings] SDL 비디오 초기화에 실패했습니다; 기본 너비 1138을 사용합니다')
+        return 1138
+    m = sdl2.SDL_DisplayMode()
+    if sdl2.SDL_GetDesktopDisplayMode(0, ctypes.byref(m)) == 0 and m.h > 0:
+        return max(960, min(1280, round(640 * m.w / m.h)))
+    print('[game_settings] 모니터 해상도를 읽지 못했습니다; 기본 너비 1138을 사용합니다')
+    return 1138
+
+
+W, H = _screen_width(), 640      # 세로 640, 가로는 모니터 비율대로
 TILE = 32
 COLS, ROWS = 30, 18
 HUD_Y = ROWS * TILE
@@ -12,7 +31,7 @@ GEN_DIR = os.path.join(BASE_DIR, 'escape_assets')
 RECORD_FILE = os.path.join(BASE_DIR, 'best_floor.txt')   # 최고 층 기록 파일 (각자 기록이라 저장소에는 안 올림)
 TITLE = 'IN THE DARK'
 FULLSCREEN = True                # True면 풀스크린으로 시작 (F11 로 창 ↔ 풀스크린), 작업할 때는 False 로 바꿔도 됨
-START_FLOOR = 0                  # 시작 층 (0 = 1층). 확인할 때만 올려서 그 층부터 바로 시작
+START_FLOOR = 3                  # 시작 층 (0 = 1층). 확인할 때만 올려서 그 층부터 바로 시작
 
 # ─────────── 키 ───────────
 KEY_UP = (SDLK_w,)
@@ -60,7 +79,11 @@ EXIT_STAIR_H = 1.8               # 출구 계단 꼭대기 높이 (타일)
 EXIT_STAIR_LEN = 2.4             # 위쪽 출구: 담 틈 가운데에서 계단 꼭대기까지 걸어가는 거리 (타일)
 CELL = 16                        # 어둠 칸 크기 (버벅이면 24로)
 LIGHT_CORE = 0.2                 # 빛 반경 중 완전히 밝은 가운데 비율 (바깥으로 갈수록 빠르게 어두워짐)
-WALL_SHADOW = True               # True면 벽 뒤에는 주인공 빛이 안 닿음 (벽 그림자)
+WALL_SHADOW = False              # True면 벽 뒤에는 주인공 빛이 안 닿음 (벽 그림자)
+DUST_N = 3                       # 빛 속 먼지: 칸 몇 개에 하나꼴로 먼지 알갱이 (클수록 적음)
+DUST_A = 0.5                     # 빛 속 먼지 밝기
+ABYSS_HIGH = (120, 66, 190)      # 탑 바깥 심연: 높이 올라갈수록 일렁임이 이 색(밝은 보라)에 가까워짐
+ABYSS_TOP_FLOOR = 15             # 이 층에서 심연이 가장 밝아짐
 PLAYER_SCALE = 2
 BASE_STATS = dict(speed=kmph_to_pps(PLAYER_SPEED_KMPH), light_cap=20.0, sight=190.0,
                   reach=72.0, arc=110.0, slash_cd=0.42, dmg=1,       # 공격 사거리, 각도, 대기시간, 피해

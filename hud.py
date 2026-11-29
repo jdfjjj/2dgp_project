@@ -7,26 +7,27 @@ import game_settings
 from game_settings import W, H, HUD_Y
 from draw_util import img_draw, box, say
 
-BAR_W, BAR_H = 200, 12                   # 빛 게이지 크기 (화면 가운데, 맵 맨 위에 작게)
+BAR_W, BAR_H = 300, 14                   # 빛 게이지 크기 (화면 가운데, 맵 맨 위에 작게)
 BAR_TICKS = 10                           # 게이지를 나누는 칸 수
 LOW_LIGHT = 3.0                          # 빛이 이보다 적으면 게이지가 빨갛게 깜빡임 (빛 던지기 두 번쯤)
 BTN = 44                                 # 오른쪽 아래 공격·던지기 버튼 크기 (px)
 BOSS_CELLS = 9                           # 보스층 목표 칸 수 (보스 5 + 큰 그림자 3 + 그림자 1)
+HUD_LINE = HUD_Y                          # 정보창 아래 경계선
 
 
 def draw():
-    """화면 위쪽 정보창: 왼쪽 하트, 가운데 목표(적 얼굴)와 그 아래 빛 게이지, 오른쪽 층.
-    오른쪽 아래에는 공격·던지기 버튼 (대기시간이 차오름)"""
+    """화면 위쪽 정보창 (HUD_LINE 위): 왼쪽 하트, 가운데 목표(적 얼굴)와 그 아래 빛 게이지, 오른쪽 층.
+    오른쪽 아래에는 공격·던지기 버튼 (대기시간이 차오름). 보스층은 정보창 바로 아래에 보스 게이지"""
     draw_util.CAM = None                                             # 정보창은 화면 기준으로 (원근 투영 끄기)
-    box('dark', 0, HUD_Y, W, H)                                      # 정보창 배경 (바닥이 비치지 않게)
-    box('px_lav', 0, HUD_Y, W, HUD_Y + 1, 0.25)                      # 정보창 아래 경계선
-    draw_hearts((HUD_Y + H) / 2)
-    draw_goal(H - 20)
-    draw_floor((HUD_Y + H) / 2)
-    draw_light_bar(HUD_Y + 19)
+    box('dark', 0, HUD_LINE, W, H)                                   # 정보창 배경 (바닥이 비치지 않게)
+    box('px_lav', 0, HUD_LINE, W, HUD_LINE + 1, 0.25)                # 정보창 아래 경계선
+    draw_hearts((HUD_LINE + H) / 2)
+    draw_goal(H - 18)                                                # 적 얼굴 (게임 화면 맨 위에 붙게)
+    draw_floor((HUD_LINE + H) / 2)
+    draw_light_bar(HUD_LINE + 15)                                    # 빛 게이지 (적 얼굴과 8px, 경계선과 8px)
     draw_buttons()
     if floors.is_boss(server.floor):
-        draw_boss_bar(W / 2, HUD_Y - 30)                             # 보스층: 정보창 바로 아래 게임 화면에 보스 게이지
+        draw_boss_bar(W / 2, HUD_LINE - 30)                          # 보스층: 정보창 바로 아래 게임 화면에 보스 게이지
 
 
 def draw_hearts(y):
@@ -38,37 +39,37 @@ def draw_hearts(y):
 
 
 def draw_goal(y):
-    """목표 (정보창 가운데): 처치해야 할 수만큼 적 얼굴 (뒤에 은은한 후광), 처치한 칸은 흐리게 긋고, 열쇠를 들면 열쇠 그림"""
+    """목표 (정보창 가운데): 처치해야 할 수만큼 적 얼굴 (도트 2배, 뒤에 은은한 후광), 처치한 칸은 흐리게 긋고, 열쇠를 들면 열쇠 그림"""
     x = W / 2
     if server.has_key:
-        img_draw('glow_y', x, y, 44, 44, 0.5)
-        img_draw('i_key', x, y, 33, 15)
+        img_draw('glow_y', x, y, 56, 56, 0.5)
+        img_draw('i_key', x, y, 44, 20)
         return
     if server.key:                                   # 열쇠가 떨어졌는데 아직 안 주움: 열쇠 그림이 깜빡임
         a = 0.5 + 0.5 * math.sin(server.play_time * 6)
-        img_draw('glow_y', x, y, 50, 50, 0.3 + 0.4 * a)
-        img_draw('i_key', x, y, 33, 15, 0.5 + 0.5 * a)
+        img_draw('glow_y', x, y, 64, 64, 0.3 + 0.4 * a)
+        img_draw('i_key', x, y, 44, 20, 0.5 + 0.5 * a)
         return
     if floors.is_boss(server.floor):                 # 보스층: 목표는 게임 화면 위쪽 보스 게이지로 (draw_boss_bar)
         return
     if floors.kind(server.floor) == 'chase':         # 추적층: 열쇠 + 큰 그림자 얼굴 (열쇠를 삼킨 큰 그림자를 찾기)
-        img_draw('glow_y', x - 20, y, 36, 36, 0.4)
-        img_draw('i_key', x - 20, y, 22, 10)
-        img_draw('glow_l', x + 14, y, 38, 38, 0.45)
+        img_draw('glow_y', x - 26, y, 44, 44, 0.4)
+        img_draw('i_key', x - 26, y, 30, 14)
+        img_draw('glow_l', x + 18, y, 48, 48, 0.45)
         if enemy.Enemy.image:
-            enemy.Enemy.image.draw(0, 3, x + 14, y - 14, 28)
+            enemy.Enemy.image.draw(0, 3, x + 18, y - 15, 30)
         return
     img = enemy.Enemy.image
     n = server.need
-    x0 = x - (n - 1) * 12.5
+    x0 = x - (n - 1) * 18
     for i in range(n):
         done = i < server.kills
-        xi = x0 + i * 25
-        img_draw('glow_l', xi, y, 38, 38, 0.12 if done else 0.45)    # 얼굴 뒤 후광 (처치하면 흐려짐)
+        xi = x0 + i * 36
+        img_draw('glow_l', xi, y, 52, 52, 0.12 if done else 0.45)    # 얼굴 뒤 후광 (처치하면 흐려짐)
         if img:
-            img.draw(0, 0, xi, y - 10, 21, alpha=0.3 if done else 1.0)
+            img.draw(0, 0, xi, y - 16, 32, alpha=0.3 if done else 1.0)   # 도트 2배
         if done:
-            img_draw('px_lav', xi, y, 3, 25, 1.0, -0.7)
+            img_draw('px_lav', xi, y, 3, 34, 1.0, -0.7)
 
 
 def draw_boss_bar(x, y):
