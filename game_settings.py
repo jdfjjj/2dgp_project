@@ -60,6 +60,7 @@ EXIT_STAIR_H = 1.8               # 출구 계단 꼭대기 높이 (타일)
 EXIT_STAIR_LEN = 2.4             # 위쪽 출구: 담 틈 가운데에서 계단 꼭대기까지 걸어가는 거리 (타일)
 CELL = 16                        # 어둠 칸 크기 (버벅이면 24로)
 LIGHT_CORE = 0.2                 # 빛 반경 중 완전히 밝은 가운데 비율 (바깥으로 갈수록 빠르게 어두워짐)
+WALL_SHADOW = True               # True면 벽 뒤에는 주인공 빛이 안 닿음 (벽 그림자)
 PLAYER_SCALE = 2
 BASE_STATS = dict(speed=kmph_to_pps(PLAYER_SPEED_KMPH), light_cap=20.0, sight=190.0,
                   reach=72.0, arc=110.0, slash_cd=0.42, dmg=1,       # 공격 사거리, 각도, 대기시간, 피해

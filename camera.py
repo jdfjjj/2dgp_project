@@ -118,6 +118,18 @@ def squash():
     return math.sin(TILT)
 
 
+def screen_to_tile(sx, sy):
+    """화면 점 (pico2d 기준) → 그 점에 보이는 바닥의 타일 좌표 (tx, tz). 지평선보다 위면 None.
+    project_tile 의 거꾸로 (높이 0인 바닥 기준): 어둠 칸 꼭짓점이 어느 바닥 칸인지 찾을 때 씀"""
+    u = sy - CENTER_Y
+    den = SIN_T * game_settings.VIEW_FOV - u * COS_T
+    if den <= 0:
+        return None
+    d = u * game_settings.VIEW_DIST / den                   # 카메라가 보는 곳에서 먼 쪽으로 몇 칸
+    ppt = game_settings.VIEW_FOV / (game_settings.VIEW_DIST + d * COS_T)
+    return cx + (sx - W / 2) / ppt, cz - d
+
+
 def screen_lights(lights):
     """빛 목록 (월드 x, y, 반경) → 화면 기준 빛 목록 (어둠 그리기용)"""
     out = []
