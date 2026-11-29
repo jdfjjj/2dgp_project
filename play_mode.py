@@ -15,6 +15,7 @@ import hud
 from player import Player
 from enemy import Enemy
 from draw_util import box
+import effects
 import gameover_mode
 import ready_mode
 import pause_mode
@@ -75,6 +76,7 @@ def spawn_more(dt):
         e = Enemy('blob', x, y)
         server.enemies.append(e)
         game_world.add_object(e, game_world.LAYER_CHAR)
+        effects.flash2(x, y + 14, 2, 110, 0.5)          # 바닥에서 보랏빛 그림자가 피어오름
 
 
 def finish():

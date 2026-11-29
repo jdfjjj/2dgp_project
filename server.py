@@ -216,6 +216,7 @@ def summon(e, n):
         enemies.append(s)
         game_world.add_object(s, game_world.LAYER_CHAR)
         effects.burst(x, y + 8, 'px_lav', 10, 120)
+        effects.flash2(x, y + 14, 2, 110, 0.5)          # 바닥에서 보랏빛 그림자가 피어오름
 
 
 def boss_dark(e):
@@ -265,6 +266,9 @@ def orb_hit(e):
     """빛 구슬에 맞은 적은 잠깐 기절 (큰 그림자는 금빛이 됨)"""
     e.stun(game_settings.STUN_TIME)
     effects.burst(e.x, e.y + 8, 'px_gold', 8)
+    if e.armor and e.expose_t > 0:                 # 큰 그림자·보스 갑옷이 벗겨짐: 몸 가운데에서 금빛 고리가 퍼짐
+        bx, by, _ = e.body()
+        effects.flash2(bx, by, 3, 130)
     sounds.play('gold' if e.armor else 'hit', 1.0 if e.armor else 0.6)
 
 
@@ -304,6 +308,7 @@ def pick_light(pk):
         add_light(pk.value)
         sounds.play('pick')
         effects.burst(pk.x, pk.y, 'px_gold', 10, 100)
+        effects.flash2(pk.x, pk.y, 1, 80)                 # 빛 아이콘 같은 금빛 십자가 반짝
         effects.text(player.x, player.y + 70, '+%d' % math.ceil(pk.value), 'y', icon='i_light')
 
 
@@ -381,6 +386,7 @@ def check_contacts():
 def slam(e):
     """큰 그림자의 내려찍기: 빨간 원 안에 있으면 하트 2개"""
     effects.burst(e.x, e.y, 'px_red', 16, 180)
+    effects.flash2(e.x, e.y, 0, e.stat('SLAM_RADIUS') * 2.2)   # 빨간 경고 원 자리에서 같은 색 충격파가 퍼짐
     sounds.play('slam')
     juice.shake(game_settings.SHAKE_BIG if e.boss else game_settings.SHAKE_SLAM, 0.35)   # 내려찍으면 크게 흔들림
     p = player

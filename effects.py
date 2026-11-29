@@ -108,26 +108,28 @@ class Dying:
         self.e.draw_dying(max(0.05, self.t / Dying.TIME))
 
 class Flash:
-    """AI 이펙트 그림(effects.png 4 × 4)의 한 줄을 0.3초 동안 4장 넘기며, 빛을 더하는 방식으로 그림.
-    row 0: 베기 궤적, 1: 타격 불꽃, 2: 빛 구슬 착지 고리, 3: 처치 빛 알갱이"""
+    """AI 이펙트 그림(4 × 4)의 한 줄을 time 초 동안 4장 넘기며, 빛을 더하는 방식으로 그림.
+    effects.png  row 0: 베기 궤적, 1: 타격 불꽃, 2: 빛 구슬 착지 고리, 3: 처치 빛 알갱이
+    effects2.png row 0: 내려찍기 충격파, 1: 빛 조각 반짝임, 2: 적 나타남, 3: 금빛 노출"""
     TIME = 0.3
 
-    def __init__(self, x, y, row, size, rad=0.0):
+    def __init__(self, x, y, row, size, rad=0.0, sheet=1, time=TIME):
         self.x, self.y = x, y
         self.row, self.size, self.rad = row, size, rad
+        self.sheet, self.time = sheet, time
         self.t = 0.0
 
     def update(self):
         self.t += game_framework.frame_time
-        if self.t >= Flash.TIME:
+        if self.t >= self.time:
             game_world.remove_object(self)
 
     def draw(self):
-        img = art.fx
+        img = art.fx2 if self.sheet == 2 else art.fx
         if img is None:
             return
         fw, fh = img.w // 4, img.h // 4
-        col = min(3, int(self.t / Flash.TIME * 4))
+        col = min(3, int(self.t / self.time * 4))
         x, y, s = self.x, self.y, self.size
         if draw_util.CAM:
             x, y, k = draw_util.CAM.project(x, y)
@@ -140,6 +142,12 @@ def flash(x, y, row, size, rad=0.0):
     """AI 이펙트 한 번 (그림이 없으면 아무것도 안 함)"""
     if art.ok:
         game_world.add_object(Flash(x, y, row, size, rad), game_world.LAYER_FX)
+
+
+def flash2(x, y, row, size, time=Flash.TIME):
+    """이펙트 그림 2 (effects2.png) 한 번: 0 내려찍기 충격파, 1 빛 조각 반짝임, 2 적 나타남, 3 금빛 노출 (그림이 없으면 아무것도 안 함)"""
+    if art.ok and art.fx2:
+        game_world.add_object(Flash(x, y, row, size, 0.0, 2, time), game_world.LAYER_FX)
 
 
 def burst(x, y, img, n, speed=110):

@@ -36,6 +36,7 @@ PARTS = {                        # 이름: (원본 파일, 가로 칸, 세로 �
     'a_candle': ('props.png', 1, 1, PROP_PX, 'prop'),
 }
 FX_FILE = 'effects.png'          # 4 × 4 이펙트 (검은 배경, 빛을 더하는 방식으로 그림)
+FX2_FILE = 'effects2.png'        # 4 × 4 이펙트 2 (내려찍기 충격파, 빛 조각 반짝임, 적 나타남, 금빛 노출). 없으면 안 씀
 STAIR_FILE = 'tiles_stairs.png'  # 출구 계단 4장 (왼위 위쪽 잠김, 오위 위쪽 열림, 왼아래 옆쪽 잠김, 오아래 옆쪽 열림), 분홍 배경
 STAIR_PX = (160, 220)             # 줄인 출구 계단 그림 너비 (위쪽, 옆쪽) (px)
 STAIR_TONE_FROM = ('a_floor0', 'a_wfront0')   # 출구 계단을 이 그림들(바닥, 벽 앞면)의 평균 색으로 다시 물들임 (빈 () 면 원래 색)
@@ -49,6 +50,7 @@ CARD_PX = 230                    # 줄인 카드 테두리 그림 너비 (px). �
 card_ok = False                  # 카드 테두리 그림을 불러왔는지 (없으면 네모 카드)
 ok = False                       # AI 그림을 다 불러왔는지
 fx = None                        # 이펙트 그림
+fx2 = None                       # 이펙트 그림 2 (없으면 None)
 
 
 def _is_key(r, g, b, a):
@@ -312,7 +314,7 @@ def _recolor(out, tone):
 def load():
     """AI 그림을 손질해서 불러옴 (캔버스를 연 뒤에). 원본이 하나라도 없으면 ok = False.
     바닥 가시(tiles_spike.png), 출구 계단(tiles_stairs.png)은 있으면 따로 불러옴"""
-    global ok, fx, spike_ok, stairs_ok, card_ok
+    global ok, fx, fx2, spike_ok, stairs_ok, card_ok
     files = {p[0] for p in PARTS.values()} | {FX_FILE}
     missing = sorted(f for f in files if not os.path.exists(os.path.join(sheet.IMG_DIR, f)))
     if missing:
@@ -350,5 +352,9 @@ def load():
     draw_util.set_smooth(True)                                   # 이펙트는 부드럽게 늘림
     fx = load_image(os.path.join(sheet.IMG_DIR, FX_FILE))
     draw_util.set_smooth(False)
-    sdl2.SDL_SetTextureBlendMode(fx.texture, sdl2.SDL_BLENDMODE_ADD)   # 검은 배경은 사라지고 빛만 더해짐
+    path2 = os.path.join(sheet.IMG_DIR, FX2_FILE)
+    fx2 = load_image(path2) if os.path.exists(path2) else None   # 이펙트 그림 2 는 도트라 계단식으로 키움
+    for img in (fx, fx2):
+        if img:
+            sdl2.SDL_SetTextureBlendMode(img.texture, sdl2.SDL_BLENDMODE_ADD)   # 검은 배경은 사라지고 빛만 더해짐
     ok = True
