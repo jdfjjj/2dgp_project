@@ -119,6 +119,11 @@ def draw_darkness(lights, squash=1.0, shade=None):
     sdl2.SDL_RenderGeometry(_pc.renderer, None, verts, n, _grid[1], _grid[2])
 
 
+def flicker(t):
+    """횃불처럼 일렁임 (-1~1): 서로 박자가 안 맞는 사인 세 개를 섞어서 불규칙하게"""
+    return 0.5 * math.sin(t * 7.3) + 0.3 * math.sin(t * 13.1 + 1.7) + 0.2 * math.sin(t * 23.7 + 0.6)
+
+
 class Darkness:
     """맵 위를 덮는 어둠과 빛 (게임 월드의 어둠 레이어에 넣음). 원근 시점이면 카메라도 여기서 주인공을 따라감"""
 
@@ -134,8 +139,11 @@ class Darkness:
         p = server.player
         t = self.clock
         asc = server.ascend_progress() if server.ascend_t > 0 else (1.0 if server.cleared else 0.0)   # 출구 계단을 올라간 정도 (다 올라가면 1, 아래 열쇠의 k 와 겹치지 않게 asc)
-        rad = server.light_radius() * (1 + 0.02 * math.sin(t * 9)) * max(0.02, 1 - asc / ASC_LIGHT_END)   # 빛이 살짝 일렁임, 계단을 오르면 점점 꺼짐
-        lights = ([(p.x, p.y + 20, rad)] + [o.light() for o in server.orbs] +
+        f = flicker(t)
+        rad = server.light_radius() * (1 + game_settings.LIGHT_FLICKER * f) * max(0.02, 1 - asc / ASC_LIGHT_END)   # 횃불처럼 일렁임, 계단을 오르면 점점 꺼짐
+        sw = game_settings.LIGHT_SWAY
+        lx, ly = p.x + sw * math.sin(t * 5.3), p.y + 20 + sw * math.sin(t * 4.1 + 1)   # 빛 가운데도 살짝 흔들림
+        lights = ([(lx, ly, rad)] + [o.light() for o in server.orbs] +
                   [(e.x, e.y + 10, game_settings.THIEF_LIGHT) for e in server.enemies if e.carry > 0])
         if game_settings.PERSPECTIVE:                                     # 원근 시점: 어둠은 화면 기준으로
             lights += camera.candle_lights(t)                             # 촛대 불빛        
@@ -153,9 +161,9 @@ class Darkness:
             p.draw_ascend()                                               # 출구 계단을 올라가는 모습
         elif not server.cleared:                                          # 다 올라가면(강화 화면 뒤) 부채꼴·손의 빛은 안 그림
             p.draw_aim()                                                  # 공격 범위 부채꼴
-            img_draw('glow_y', p.x, p.y + 20, rad * 2.2, rad * 2.2, 0.06)     # 빛이 닿는 곳의 따뜻한 기운
+            img_draw('glow_y', lx, ly, rad * 2.2, rad * 2.2, 0.06 + 0.03 * f)     # 빛이 닿는 곳의 따뜻한 기운 (불빛 따라 일렁임)
             hx, hy = p.hand()
-            img_draw('glow_y', hx, hy, 40, 40, 0.7 + 0.15 * math.sin(t * 11))  # 손의 빛
+            img_draw('glow_y', hx, hy, 40, 40, 0.7 + 0.2 * f)  # 손의 빛 (불빛 따라 일렁임)
             img_draw('glow_w', hx, hy, 8, 8, 0.9)
         if server.has_key and server.ascend_t <= 0 and not server.cleared:   # 열쇠를 들면: 머리 위 열쇠, 출구가 은은히 빛남
             img_draw('i_key', p.x, p.feet() + 82 + math.sin(t * 4) * 3, 22, 10)
