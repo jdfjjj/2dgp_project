@@ -11,7 +11,6 @@ try:
 except ImportError:
     import pico2d as _pc
 
-import camera
 import game_settings
 import server
 from game_settings import W, H, HUD_Y
@@ -66,7 +65,7 @@ def draw():
                 idx += (k, k + 1, k + nx + 1, k, k + nx + 1, k + nx)
         _idx = ((ctypes.c_int * len(idx))(*idx), len(idx))
     top = H - HUD_Y                                               # SDL 은 위에서 아래로 y 증가: 게임 화면 위쪽 끝
-    cx, cy = W / 2, H - camera.CENTER_Y                           # 주인공이 보이는 자리
+    cx, cy = W / 2, top + HUD_Y / 2                               # 게임 화면 한가운데 (위아래 테두리 두께가 같게)
     rx, ry = W / 2, HUD_Y / 2
     lo, hi = game_settings.TENSE_INNER, game_settings.TENSE_OUTER
     out = []
