@@ -120,6 +120,7 @@ ENEMY_DEF = {                    # row: enemies.png 줄, walk/chase: 배회/추�
     'hopper': dict(row=1, hp=1, walk=2.8, chase=4.2, r=10, hop=True),
     'boss': dict(row=4, hp=5, walk=1.6, chase=3.0, r=15, armor=True, boss=True),
 }
+ENEMY_SPACE = 1.6                # 적끼리 이만큼(몸 반지름 합의 배수) 떨어져 있으려 함 (크면 더 넓게 퍼짐)
 DETECT_BASE = 95                 # 적이 알아채는 기본 거리 (px). 여기에 내 빛 반경의 절반을 더함
 CLOSE_DETECT = 52                # 이 거리 안이면 벽과 상관없이 무조건 알아챔
 LOSE_TIME = 2.5                  # 놓친 뒤 이 시간이 지나면 포기 (초)

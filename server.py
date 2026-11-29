@@ -442,3 +442,22 @@ def check_exit(dt):
         locked_t = 1.2
         sounds.play('lock')
         effects.text(p.x, p.y + 70, '잠김 %d/%d' % (min(kills, need), need), 'g', 18)
+
+
+def separate_enemies():
+    """적끼리 겹치지 않게 서로 밀어냄: 몸 반지름 합 × ENEMY_SPACE 보다 가까우면 모자란 만큼의 반씩 벌림 (매 프레임 조금씩이라 부드러움).
+    큰 적일수록 덜 밀림. 벽은 못 뚫고 구덩이로는 안 밀림. 공중에 뜬 튀는 그림자는 빼고"""
+    es = [e for e in enemies if e.hop_t <= 0]
+    for i, a in enumerate(es):
+        for b in es[i + 1:]:
+            dx, dy = b.x - a.x, b.y - a.y
+            d = math.hypot(dx, dy)
+            gap = (a.r + b.r) * game_settings.ENEMY_SPACE - d
+            if gap <= 0:
+                continue
+            if d < 0.01:                                 # 완전히 겹치면 아무 쪽으로
+                dx, dy, d = random.uniform(-1, 1), random.uniform(-1, 1), 1.0
+            ux, uy = dx / d * gap * 0.5, dy / d * gap * 0.5
+            ka, kb = b.r / (a.r + b.r), a.r / (a.r + b.r)   # 작은 쪽이 더 많이 밀림
+            level.move(a, *a.avoid_pit(-ux * ka, -uy * ka))
+            level.move(b, *b.avoid_pit(ux * kb, uy * kb))
