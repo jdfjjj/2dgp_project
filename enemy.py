@@ -9,14 +9,12 @@ import level
 import server
 import sheet
 import sounds
-from draw_util import img_draw, say, box, ground_ring, dashed_ring
+from draw_util import img_draw, say, box
 
 ENEMY_PX = {0: 16, 1: 16, 2: 20, 3: 30, 4: 44}   # 적 종류(줄)마다 도트 키. 화면에는 2배로 그림
 WANDER_TIME = (1.0, 2.5)                         # 한 방향으로 어슬렁거리는 시간 (초)
 SEEK_CHANCE = 0.65                               # 어슬렁거릴 때 주인공 쪽으로 방향을 잡을 확률
-WARN_EDGE = (235, 70, 80)                        # 내려찍기 경고: 바깥 점선 고리 색
-WARN_POOL = (10, 4, 18)                          # 내려찍기 경고: 안쪽에서 번지는 그림자 색
-POOL_FADE = 0.35                                 # 내려찍은 뒤 그림자가 사라지는 시간 (초)
+WARN_FIT = 128 / 124                             # 경고 그림 테두리(반지름 124px/128px)가 범위에 딱 맞게 키우는 배율
 MARK_TIME = 0.9                                  # 머리 위 !, ? 가 떠 있는 시간 (초)
 KNOCK_SPEED = 260                                # 맞았을 때 밀려나는 속도 (px/s)
 HOP_WALL = '#SEU'                                # 튀는 그림자가 뛰어넘지 못하는 칸 (벽, 가시벽, 출구)
@@ -535,21 +533,11 @@ class Enemy:
             k = 1 - self.dark_wind / game_settings.BOSS_DARK_WINDUP
             s = 240 * (1 - 0.6 * k)
             img_draw('glow_l', self.x, self.y + 30, s, s, 0.25 + 0.5 * k)
-        if self.slam_t > 0:                      # 내려찍기 경고: 범위 끝에 빨간 점선 고리가 천천히 돎 (안쪽 그림자는 draw_pool)
+        if self.slam_t > 0:                      # 내려찍기 경고: 범위(가는 테두리 + 꺾쇠) 안에서 원이 커지다 테두리에 닿으면 찍음
             k = 1 - self.slam_t / self.stat('SLAM_WINDUP')
-            dashed_ring(self.x, self.y, self.stat('SLAM_RADIUS'), 4, WARN_EDGE, 0.45 + 0.45 * k, self.clock * 0.8)
-
-    def draw_pool(self):
-        """내려찍기 경고의 안쪽 (바닥과 함께, 캐릭터보다 먼저 그림): 발밑에서 검은 그림자가 번져 점선 고리에 닿으면 내려찍음.
-        내려찍은 뒤 POOL_FADE 초 동안 옅어지며 사라짐"""
-        R = self.stat('SLAM_RADIUS')
-        if self.slam_t > 0:
-            k = 1 - self.slam_t / self.stat('SLAM_WINDUP')
-            ground_ring(self.x, self.y, 0, R * (0.3 + 0.7 * k), WARN_POOL, 0.75, edge_alpha=0.45)
-        elif self.recover_t > 0:
-            f = (self.recover_t - (self.stat('SLAM_RECOVER') - POOL_FADE)) / POOL_FADE
-            if f > 0:
-                ground_ring(self.x, self.y, 0, R, WARN_POOL, 0.75 * f, edge_alpha=0.45 * f)
+            s = self.stat('SLAM_RADIUS') * 2 * WARN_FIT
+            img_draw('warn', self.x, self.y, s, s, 0.55 + 0.45 * k)
+            img_draw('warn_in', self.x, self.y, s * k, s * k, 0.5 + 0.4 * k)
 
     def draw_mark(self):
         """어둠 위에 그리는 표시: 쫓아올 때 빛나는 눈, 머리 위 !, ? (어두운 곳에서도 보임)"""

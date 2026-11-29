@@ -386,7 +386,7 @@ def check_contacts():
 def slam(e):
     """큰 그림자의 내려찍기: 빨간 원 안에 있으면 하트 2개"""
     effects.burst(e.x, e.y, 'px_red', 16, 180)
-    effects.shock(e.x, e.y, e.stat('SLAM_RADIUS'), e.clock * 0.8)   # 경고 점선 고리가 바깥으로 튕겨 나감
+    effects.flash2(e.x, e.y, 0, e.stat('SLAM_RADIUS') * 2.2)   # 빨간 경고 원 자리에서 같은 색 충격파가 퍼짐
     sounds.play('slam')
     juice.shake(game_settings.SHAKE_BIG if e.boss else game_settings.SHAKE_SLAM, 0.35)   # 내려찍으면 크게 흔들림
     p = player

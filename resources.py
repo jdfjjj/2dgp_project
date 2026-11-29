@@ -8,7 +8,7 @@ from pico2d import load_image
 import game_settings
 import draw_util
 
-ASSET_VERSION = 'w3c'
+ASSET_VERSION = 'w3e'
 
 
 def gp(name):
@@ -378,14 +378,53 @@ def fan_fn(deg):
     return px
 
 
+WARN_RED, WARN_DEEP = (255, 72, 72), (190, 20, 40)   # 내려찍기 경고: 테두리 빨강, 안쪽 검붉은색
+WARN_R = 124                                          # 경고 그림(256px) 안의 테두리 반지름 (px)
+
+
+def _over(base, col, a):
+    """색 (r, g, b, 투명도 0~1) 위에 col 을 투명도 a 로 덮음"""
+    r, g, b, ba = base
+    na = a + ba * (1 - a)
+    if na <= 0:
+        return 0, 0, 0, 0.0
+    return tuple((c * a + bc * ba * (1 - a)) / na for c, bc in zip(col, (r, g, b))) + (na,)
+
+
+def _band(r, center, w):
+    """반지름 r 이 center 둘레 두께 w 띠에 얼마나 걸치는지 0~1 (가장자리 1px 부드럽게)"""
+    return max(0.0, min(1.0, w / 2 + 0.5 - abs(r - center)))
+
+
 def warn_fn(x, y):
-    """내려찍기 경고 원: 안쪽은 옅은 빨강, 테두리는 진한 빨강"""
-    d = math.hypot(x - 63.5, y - 63.5) / 63.5
-    if d > 1.0:
+    """내려찍기 경고 범위 (256px): 가운데는 투명하고 가장자리로 갈수록 붉어지는 바탕 + 가는 테두리 +
+    네 조각 꺾쇠 (조준경 느낌, 은은한 빛 번짐)"""
+    dx, dy = x + 0.5 - 128, y + 0.5 - 128
+    r = math.hypot(dx, dy)
+    if r > WARN_R + 8:
         return (0, 0, 0, 0)
-    if d > 0.92:
-        return (255, 80, 100, 230)
-    return (255, 60, 90, 70 + 60 * d)
+    d = r / WARN_R
+    px = WARN_DEEP + ((100 / 255) * d ** 3 if d <= 1 else 0.0,)
+    px = _over(px, WARN_RED, 0.3 * _band(r, WARN_R - 0.5, 1))           # 가는 테두리
+    ang = math.degrees(math.atan2(dy, dx)) % 360
+    p = (ang - 12) % 90
+    if p < 66:                                                        # 꺾쇠 네 조각 (각 66도)
+        edge = min(1.0, p / 2, (66 - p) / 2)
+        glow = math.exp(-((r - (WARN_R - 2)) / 3.0) ** 2) * 0.55
+        px = _over(px, WARN_RED, glow * edge)
+        px = _over(px, WARN_RED, _band(r, WARN_R - 2, 3.5) * edge)
+    return px[:3] + (255 * px[3],)
+
+
+def warn_in_fn(x, y):
+    """내려찍기 경고 안쪽 (256px): 가운데부터 커지는 원. 가장자리로 갈수록 붉은 바탕 + 밝은 가는 테두리"""
+    r = math.hypot(x + 0.5 - 128, y + 0.5 - 128)
+    if r > WARN_R + 2:
+        return (0, 0, 0, 0)
+    d = r / WARN_R
+    px = WARN_DEEP + (((25 + 115 * d ** 2) / 255) if d <= 1 else 0.0,)
+    px = _over(px, (255, 140, 130), 0.86 * _band(r, WARN_R - 1, 2))
+    return px[:3] + (255 * px[3],)
 
 
 def build_images():
@@ -418,7 +457,8 @@ def build_images():
     gen('shadow', 32, 10, shadow_px, True)
     for deg in (110, 140, 170, 200, 230):        # 강화 단계별 공격 각도
         gen('fan%d' % deg, 128, 128, fan_fn(deg), True)
-    gen('warn', 128, 128, warn_fn, True)
+    gen('warn', 256, 256, warn_fn, True)
+    gen('warn_in', 256, 256, warn_in_fn, True)
     sprite('i_light', LIGHT_ICON, LIGHT_PAL)
     sprite('i_heart', HEART_ICON, HEART_PAL)
     sprite('i_heart_e', HEART_ICON, HEART_EMPTY_PAL)

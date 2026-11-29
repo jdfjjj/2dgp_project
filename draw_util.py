@@ -1,8 +1,4 @@
 import os
-import math
-import struct
-import ctypes
-import sdl2
 
 from pico2d import load_font, Image
 from sdl2 import SDL_Color, SDL_CreateTextureFromSurface, SDL_FreeSurface
@@ -49,52 +45,6 @@ def img_draw(img, x, y, w, h, alpha=1.0, rad=0.0, flip=''):
         img.draw(x + OFF[0], y + OFF[1], w, h)
     if alpha < 0.999:
         img.opacify(1.0)
-
-
-_VTX = struct.Struct('<ffBBBBff')                # SDL_Vertex 하나 (위치 x, y, 색 r, g, b, a, 그림 좌표 u, v)
-
-
-def ground_ring(x, y, r_in, r_out, col, alpha, a0=0.0, a1=math.tau, edge_alpha=None):
-    """바닥에 눕힌 원 (월드 x, y 가운데, 반지름 r_in ~ r_out px, 각도 a0 ~ a1). r_in 이 0이면 꽉 찬 원
-    (edge_alpha 를 주면 가운데 alpha 에서 가장자리 edge_alpha 로 옅어짐).
-    원근 시점이면 꼭짓점마다 투영해서 바닥에 맞게 납작하게, 아니면 화면에 그대로. 색 col (r, g, b)"""
-    if alpha <= 0.01 or r_out <= 0.5:
-        return
-    H = game_settings.H
-    full = a1 - a0 >= math.tau - 1e-6
-    seg = max(4, int(48 * (a1 - a0) / math.tau))
-
-    def vtx(r, t, al):
-        wx, wy = x + math.cos(t) * r, y + math.sin(t) * r
-        sx, sy = (CAM.project(wx, wy)[:2] if CAM else (wx, wy))
-        return _VTX.pack(sx + OFF[0], H - sy - OFF[1], col[0], col[1], col[2],
-                         int(255 * max(0.0, min(1.0, al))), 0.0, 0.0)   # SDL 은 위에서 아래로 y 증가
-    data, idx = [], []
-    if r_in <= 0:                                 # 꽉 찬 원: 가운데 점 하나 + 둘레 점들 (부채꼴 삼각형)
-        data.append(vtx(0.0, 0.0, alpha))
-        ea = alpha if edge_alpha is None else edge_alpha
-        for i in range(seg):
-            data.append(vtx(r_out, a0 + (a1 - a0) * i / seg, ea))
-            idx += (0, 1 + i, 1 + (i + 1) % seg)
-    else:                                         # 띠: 안쪽 점과 바깥 점을 번갈아 (사각형 두 삼각형)
-        n = seg if full else seg + 1
-        for i in range(n):
-            t = a0 + (a1 - a0) * i / seg
-            data += (vtx(r_in, t, alpha), vtx(r_out, t, alpha))
-        for i in range(seg):
-            j = (i + 1) % n
-            idx += (2 * i, 2 * i + 1, 2 * j + 1, 2 * i, 2 * j + 1, 2 * j)
-    verts = (sdl2.SDL_Vertex * len(data)).from_buffer_copy(b''.join(data))
-    ind = (ctypes.c_int * len(idx))(*idx)
-    sdl2.SDL_SetRenderDrawBlendMode(_pc.renderer, sdl2.SDL_BLENDMODE_BLEND)
-    sdl2.SDL_RenderGeometry(_pc.renderer, None, verts, len(data), ind, len(idx))
-
-
-def dashed_ring(x, y, r, w, col, alpha, spin, n=12, fill=0.55):
-    """바닥에 눕힌 점선 고리: n 조각, 한 조각의 fill 만큼만 그림, spin(라디안)만큼 돌아감"""
-    for i in range(n):
-        a = spin + math.tau * i / n
-        ground_ring(x, y, r - w, r, col, alpha, a, a + math.tau / n * fill)
 
 
 def box(name, x1, y1, x2, y2, alpha=1.0):
