@@ -112,6 +112,7 @@ def update():
     level.update_flow(server.player.x, server.player.y)   # 주인공이 다른 칸으로 가면 길 찾기 다시
     game_world.update()
     server.update_light(dt)
+    server.update_dark(dt)
     server.check_contacts()
     server.check_traps()
     server.check_exit(dt)

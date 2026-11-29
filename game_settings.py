@@ -150,6 +150,15 @@ BOSS_SLAM_DMG = 2                # 보스 내려찍기 피해 (하트)
 BOSS_SUMMON_CD = 9.0             # 보스: 그림자를 불러내는 주기 (초, 체력 절반 이하면 0.6배)
 BOSS_SUMMON = (2, 3)             # 한 번에 불러내는 그림자 수 (최소, 최대)
 BOSS_CAP = 8                     # 보스층에 살아 있는 적이 이만큼이면 더 불러내지 않음
+BOSS_DARK_CD = 14.0              # 보스 어둠 공격 주기 (초, 체력 절반 이하면 0.7배)
+BOSS_DARK_WINDUP = 0.8           # 보스가 멈춰서 어둠을 모으는 시간 (초): 이때 피하거나 멀어질 기회
+BOSS_DARK_TIME = 4.0             # 어둠이 퍼진 뒤 시야가 줄어드는 시간 (초)
+BOSS_DARK_SIGHT = 40             # 어둠 속 시야 (px)
+BOSS_SHOT_N = 8                  # 어둠 탄: 한 번에 사방으로 쏘는 수
+BOSS_SHOT_GAP = 1.2              # 어둠 탄: 첫 번째와 두 번째 사이 (초, 두 번째는 사이사이로)
+BOSS_SHOT_SPEED = 150            # 어둠 탄 속도 (px/s)
+BOSS_SHOT_R = 8                  # 어둠 탄 크기 (px, 맞는 판정)
+BOSS_SHOT_LIFE = 3.0             # 어둠 탄이 사라지기까지 (초)
 
 
 def clampf(v, lo, hi):

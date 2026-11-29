@@ -95,6 +95,9 @@ class Enemy:
         self.keyed = False                       # 추적층: 열쇠를 삼킨 큰 그림자 (머리 위에 열쇠, 쓰러뜨리면 열쇠가 나옴)
         self.boss_line = self.boss               # 보스에서 이어진 적인지 (보스 → 큰 그림자 → 그림자, 마지막을 처치하면 열쇠)
         self.summon_t = game_settings.BOSS_SUMMON_CD * 0.5   # 다음 그림자 불러내기까지 남은 시간
+        self.dark_cd = game_settings.BOSS_DARK_CD * 0.6   # 보스: 다음 어둠 공격까지 남은 시간
+        self.dark_wind = 0.0                     # 보스: 어둠을 모으는 남은 시간 (멈춰 있음)
+        self.shot2_t = 0.0                       # 보스: 두 번째 어둠 탄까지 남은 시간
         self.pick_wander()
 
     def feet(self):
@@ -270,6 +273,30 @@ class Enemy:
             return level.tile_center(best[1], best[2])
         return self.x + (self.x - p.x), self.y + (self.y - p.y)
 
+    def update_dark(self, dt):
+        """보스 어둠 공격: 쫓아오는 동안 BOSS_DARK_CD 마다 BOSS_DARK_WINDUP 동안 멈춰서 어둠을 모으고,
+        시야를 BOSS_DARK_TIME 동안 줄인 뒤 사방으로 어둠 탄을 두 번 쏨 (두 번째는 BOSS_SHOT_GAP 뒤, 사이사이로).
+        어둠을 모으는 중이면 True (다른 행동 안 함)"""
+        if self.shot2_t > 0:
+            self.shot2_t -= dt
+            if self.shot2_t <= 0:
+                server.boss_shots(self, 0.5)
+        if self.dark_wind > 0:
+            self.dark_wind -= dt
+            if self.dark_wind <= 0:
+                server.boss_dark(self)
+                server.boss_shots(self)
+                self.shot2_t = game_settings.BOSS_SHOT_GAP
+            return True
+        if self.state != 'chase':
+            return False
+        self.dark_cd -= dt
+        if self.dark_cd <= 0 and self.slam_t <= 0 and self.recover_t <= 0:   # 내려찍는 중이면 끝난 뒤에
+            self.dark_cd = game_settings.BOSS_DARK_CD * (0.7 if self.hp <= self.max_hp / 2 else 1.0)
+            self.dark_wind = game_settings.BOSS_DARK_WINDUP
+            return True
+        return False
+
     def stat(self, name):
         """설정값: 보스면 BOSS_ 가 붙은 값 (예: SLAM_RADIUS → BOSS_SLAM_RADIUS), 아니면 그대로"""
         return getattr(game_settings, ('BOSS_' if self.boss else '') + name)
@@ -418,6 +445,8 @@ class Enemy:
         p = server.player
         if self.boss:
             self.update_summon(dt)
+        if self.boss and self.update_dark(dt):
+            return
         if self.armor and self.update_slam(dt, p):
             return
         if self.hop and self.update_hop(dt, p):
@@ -501,6 +530,10 @@ class Enemy:
 
     def draw_warn(self):
         """내려찍기 범위 (빨간 원, 어둠 위에 그림): 내려찍을 때가 가까울수록 진해짐"""
+        if self.dark_wind > 0:                   # 보스가 어둠을 모으는 중: 둘레의 보랏빛이 짙어지며 보스 쪽으로 빨려 들어감
+            k = 1 - self.dark_wind / game_settings.BOSS_DARK_WINDUP
+            s = 240 * (1 - 0.6 * k)
+            img_draw('glow_l', self.x, self.y + 30, s, s, 0.25 + 0.5 * k)
         if self.slam_t > 0:
             k = 1 - self.slam_t / self.stat('SLAM_WINDUP')
             s = self.stat('SLAM_RADIUS') * 2

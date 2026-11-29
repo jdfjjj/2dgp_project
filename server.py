@@ -11,6 +11,7 @@ import items
 import floors
 import cards
 import sounds
+import shot
 
 player = None
 enemies = []
@@ -26,6 +27,8 @@ key = None                                 # 바닥에 떨어진 열쇠
 cleared = False                            # 열쇠를 들고 출구에 들어갔는지 (다음 층으로)
 locked_t = 0.0                             # '잠김' 표시를 다시 띄우기까지 남은 시간
 ascend_t = 0.0                             # 출구 계단을 걸어 올라가는 중 남은 시간 (0이면 아님)
+dark_t = 0.0                               # 보스 어둠: 시야가 줄어든 남은 시간
+shots = []                                 # 보스가 쏜 어둠 탄
 spawn_t = 0.0                              # 다음 적 증원까지 남은 시간
 spawn_cap = 0                              # 살아 있는 적이 이 수보다 적을 때만 증원 (층 시작 때 적 수)
 up = {}                                    # 강화 카드 단계 {카드 id: 단계}
@@ -55,9 +58,20 @@ def new_run():
 
 
 def light_radius():
-    """빛이 많을수록 넓게 보임: 빛 0이면 LIGHT_BASE, 빛 4 이상이면 시야 최대"""
+    """빛이 많을수록 넓게 보임: 빛 0이면 LIGHT_BASE, 빛 4 이상이면 시야 최대.
+    보스 어둠(dark_t) 동안은 BOSS_DARK_SIGHT 로 줄어듦 (처음과 끝 0.3초는 부드럽게)"""
     k = min(1.0, light_t / 4.0)
-    return game_settings.LIGHT_BASE + (ST['sight'] - game_settings.LIGHT_BASE) * k
+    r = game_settings.LIGHT_BASE + (ST['sight'] - game_settings.LIGHT_BASE) * k
+    if dark_t > 0:
+        f = max(0.0, min(1.0, (game_settings.BOSS_DARK_TIME - dark_t) / 0.3, dark_t / 0.3))
+        r += (min(r, game_settings.BOSS_DARK_SIGHT) - r) * f
+    return r
+
+
+def update_dark(dt):
+    """보스 어둠이 남은 시간을 줄임"""
+    global dark_t
+    dark_t = max(0.0, dark_t - dt)
 
 
 def update_light(dt):
@@ -75,13 +89,14 @@ def add_light(v):
 def reset_floor():
     """층을 새로 시작할 때: 빛을 채우고, 목록과 처치 수, 열쇠, 증원 시간을 비움"""
     global light_t, dead_t, enemies, orbs, pickups, kills, need, has_key, key, cleared, locked_t, ascend_t
-    global spawn_t, spawn_cap
+    global spawn_t, spawn_cap, dark_t, shots
     light_t = min(ST['light_cap'], light_t + ST['start_light'] - game_settings.START_LIGHT)   # 빛은 층을 넘어가도 이어짐 (층마다 빛 카드만큼 더)
     dead_t = 0.0
     enemies, orbs, pickups = [], [], []
     kills = need = 0
     has_key, key, cleared, locked_t, ascend_t = False, None, False, 0.0, 0.0
     spawn_t, spawn_cap = floors.spawn_every(floor), 0
+    dark_t, shots = 0.0, []
 
 
 def player_attack():
@@ -91,6 +106,14 @@ def player_attack():
     half = math.radians(ST['arc']) / 2
     effects.slash(p.x, p.y, ang, ST['reach'], ST['arc'])
     sounds.play('atk')
+    for s in shots[:]:                              # 보스 어둠 탄: 부채꼴 안이면 지움
+        dx, dy = s.x - p.x, s.y - p.y
+        d = math.hypot(dx, dy)
+        diff = abs((math.atan2(dy, dx) - ang + math.pi) % math.tau - math.pi)
+        if d <= ST['reach'] + game_settings.BOSS_SHOT_R and (d < 16 or diff <= half):
+            remove_shot(s)
+            effects.burst(s.x, s.y + 16, 'px_lav', 8, 100)
+            sounds.play('block')
     for e in enemies[:]:
         if e.hop_t > 0:                                  # 공중에 뜬 튀는 그림자는 안 맞음
             continue
@@ -187,6 +210,30 @@ def summon(e, n):
         enemies.append(s)
         game_world.add_object(s, game_world.LAYER_CHAR)
         effects.burst(x, y + 8, 'px_lav', 10, 120)
+
+
+def boss_dark(e):
+    """보스 어둠: 시야가 BOSS_DARK_TIME 동안 BOSS_DARK_SIGHT 로 줄어듦 (빛 뺏김 소리, 보스 둘레로 보랏빛이 터짐)"""
+    global dark_t
+    dark_t = game_settings.BOSS_DARK_TIME
+    sounds.play('steal')
+    effects.burst(e.x, e.y + 30, 'px_lav', 24, 220)
+
+
+def boss_shots(e, turn=0.0):
+    """보스가 사방으로 어둠 탄을 BOSS_SHOT_N 개 쏨 (turn 0.5 면 첫 번째 사이사이로 어긋나게)"""
+    n = game_settings.BOSS_SHOT_N
+    for i in range(n):
+        a = math.tau * (i + turn) / n
+        s = shot.Shot(e.x, e.y, math.cos(a), math.sin(a))
+        shots.append(s)
+        game_world.add_object(s, game_world.LAYER_FX)
+
+
+def remove_shot(s):
+    if s in shots:
+        shots.remove(s)
+        game_world.remove_object(s)
 
 
 def player_throw():
