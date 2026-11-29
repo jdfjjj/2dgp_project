@@ -3,7 +3,7 @@ import random
 
 import game_framework
 import game_world
-from draw_util import img_draw, IMG, say, get_font, text_width
+from draw_util import img_draw, IMG, say, get_font, text_width, dashed_ring
 import art
 import draw_util
 
@@ -136,6 +136,32 @@ class Flash:
             s *= k
         img.clip_composite_draw(col * fw, (3 - self.row) * fh, fw, fh, self.rad, '',
                                 x + draw_util.OFF[0], y + draw_util.OFF[1], s, s)
+
+
+class Shock:
+    """내려찍기 충격파: 경고 점선 고리가 바깥으로 튕겨 나가며 옅어짐 (경고와 같은 색·모양)"""
+    TIME = 0.35
+
+    def __init__(self, x, y, r, spin):
+        self.x, self.y, self.r, self.spin = x, y, r, spin
+        self.t = 0.0
+
+    def update(self):
+        self.t += game_framework.frame_time
+        if self.t >= Shock.TIME:
+            game_world.remove_object(self)
+
+    def draw(self):
+        k = self.t / Shock.TIME
+        e = 1 - (1 - k) ** 2                                       # 처음에 빠르게 퍼지고 끝에 느려짐
+        dashed_ring(self.x, self.y, self.r * (1 + 0.35 * e), 6 * (1 - k) + 2, (255, 150, 150), 0.95 * (1 - k),
+                    self.spin + k * 0.6)
+        dashed_ring(self.x, self.y, self.r * (1 + 0.2 * e), 3, (235, 70, 80), 0.7 * (1 - k), self.spin + k * 0.6)
+
+
+def shock(x, y, r, spin=0.0):
+    """내려찍기 충격파 (경고 고리 반지름 r, 점선이 돌아가 있던 각도 spin)"""
+    game_world.add_object(Shock(x, y, r, spin), game_world.LAYER_FX)
 
 
 def flash(x, y, row, size, rad=0.0):

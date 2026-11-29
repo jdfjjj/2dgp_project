@@ -475,6 +475,8 @@ def draw_floor():
                                    UV, [HOLE_COL] * 4)
     floors.draw()
     holes.draw()
+    for e in server.enemies:                        # 내려찍기 경고의 검은 그림자 (캐릭터보다 먼저: 몸을 덮지 않게)
+        e.draw_pool()
     if not art.ok:
         return
     skulls = Batch()
