@@ -23,6 +23,7 @@ import help_mode
 import sounds
 import upgrade_mode
 import screen
+import tension
 
 
 def init():
@@ -117,6 +118,7 @@ def update():
     server.check_traps()
     server.check_exit(dt)
     spawn_more(dt)
+    tension.update(dt)
     if server.player.hearts > 0:
         server.play_time += dt
     if server.cleared:                         # 열쇠를 들고 출구에 들어가면 강화를 고르고 다음 층

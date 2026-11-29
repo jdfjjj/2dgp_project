@@ -6,6 +6,7 @@ import floors
 import game_settings
 from game_settings import W, H, HUD_Y
 from draw_util import img_draw, box, say
+import tension
 
 BAR_W, BAR_H = 300, 14                   # 빛 게이지 크기 (화면 가운데, 맵 맨 위에 작게)
 BAR_TICKS = 10                           # 게이지를 나누는 칸 수
@@ -19,6 +20,7 @@ def draw():
     """화면 위쪽 정보창 (HUD_LINE 위): 왼쪽 하트, 가운데 목표(적 얼굴)와 그 아래 빛 게이지, 오른쪽 층.
     오른쪽 아래에는 공격·던지기 버튼 (대기시간이 차오름). 보스층은 정보창 바로 아래에 보스 게이지"""
     draw_util.CAM = None                                             # 정보창은 화면 기준으로 (원근 투영 끄기)
+    tension.draw()                                                   # 긴장감: 게임 화면 테두리가 붉게 (정보창보다 먼저)
     box('dark', 0, HUD_LINE, W, H)                                   # 정보창 배경 (바닥이 비치지 않게)
     box('px_lav', 0, HUD_LINE, W, HUD_LINE + 1, 0.25)                # 정보창 아래 경계선
     draw_hearts((HUD_LINE + H) / 2)

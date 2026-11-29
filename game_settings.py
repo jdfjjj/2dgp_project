@@ -159,6 +159,8 @@ BOSS_SHOT_GAP = 1.2              # 어둠 탄: 첫 번째와 두 번째 사이 (
 BOSS_SHOT_SPEED = 150            # 어둠 탄 속도 (px/s)
 BOSS_SHOT_R = 8                  # 어둠 탄 크기 (px, 맞는 판정)
 BOSS_SHOT_LIFE = 3.0             # 어둠 탄이 사라지기까지 (초)
+TENSE_RANGE = 200                # 긴장감: 쫓아오는 적이 이 거리 안이면 심장이 뛰고 화면 테두리가 붉어짐 (px)
+TENSE_EDGE = 110                 # 긴장감: 붉은 테두리 두께 (px)
 
 
 def clampf(v, lo, hi):

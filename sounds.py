@@ -12,7 +12,7 @@ from pico2d import load_wav, load_music
 
 import game_settings
 
-SND_VER = 25                    # 효과음 만드는 방식이 바뀌면 올려서 다시 만듦
+SND_VER = 26                    # 효과음 만드는 방식이 바뀌면 올려서 다시 만듦
 MUSIC_VER = 2                    # 배경음 만드는 방식이 바뀌면 올려서 다시 만듦
 RATE = 22050                     # 1초에 점 수
 SOUND_DIR = os.path.join(game_settings.BASE_DIR, 'sounds')   # 바꿔 끼울 효과음·배경음 파일 폴더
