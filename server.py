@@ -30,6 +30,7 @@ locked_t = 0.0                             # '잠김' 표시를 다시 띄우기
 ascend_t = 0.0                             # 출구 계단을 걸어 올라가는 중 남은 시간 (0이면 아님)
 dark_t = 0.0                               # 보스 어둠: 시야가 줄어든 남은 시간
 shots = []                                 # 보스가 쏜 어둠 탄
+summons = []                               # 보스가 불러내는 중인 그림자: [나타나기까지 남은 시간, x, y, 적 클래스]
 spawn_t = 0.0                              # 다음 적 증원까지 남은 시간
 spawn_cap = 0                              # 살아 있는 적이 이 수보다 적을 때만 증원 (층 시작 때 적 수)
 up = {}                                    # 강화 카드 단계 {카드 id: 단계}
@@ -90,14 +91,14 @@ def add_light(v):
 def reset_floor():
     """층을 새로 시작할 때: 빛을 채우고, 목록과 처치 수, 열쇠, 증원 시간을 비움"""
     global light_t, dead_t, enemies, orbs, pickups, kills, need, has_key, key, cleared, locked_t, ascend_t
-    global spawn_t, spawn_cap, dark_t, shots
+    global spawn_t, spawn_cap, dark_t, shots, summons
     light_t = min(ST['light_cap'], light_t + ST['start_light'] - game_settings.START_LIGHT)   # 빛은 층을 넘어가도 이어짐 (층마다 빛 카드만큼 더)
     dead_t = 0.0
     enemies, orbs, pickups = [], [], []
     kills = need = 0
     has_key, key, cleared, locked_t, ascend_t = False, None, False, 0.0, 0.0
     spawn_t, spawn_cap = floors.spawn_every(floor), 0
-    dark_t, shots = 0.0, []
+    dark_t, shots, summons = 0.0, [], []
 
 
 def player_attack():
@@ -203,20 +204,33 @@ def kill(e):
 
 
 def summon(e, n):
-    """보스가 그림자를 불러냄: 보스 둘레의 가까운 빈 바닥에 n마리, 바로 쫓아옴 (살아 있는 적이 BOSS_CAP 이면 그만)"""
-    n = min(n, game_settings.BOSS_CAP - len(enemies))
+    """보스가 그림자를 불러냄: 소리가 먼저 나고, 보스 둘레의 나타날 자리에 보랏빛 기운이 피어오르다가
+    BOSS_SUMMON_DELAY 뒤에 그림자 n마리가 나타나 바로 쫓아옴 (살아 있는 적 + 나타날 적이 BOSS_CAP 이면 그만)"""
+    n = min(n, game_settings.BOSS_CAP - len(enemies) - len(summons))
     if n <= 0:
         return
     sounds.play('summon')
     for i in range(n):
         a = math.tau * i / n + random.random()
         x, y = level.near_floor(e.x + math.cos(a) * 60, e.y + math.sin(a) * 60)
-        s = e.__class__('blob', x, y)                # 같은 Enemy 클래스로 그림자를 만듦
+        summons.append([game_settings.BOSS_SUMMON_DELAY, x, y, e.__class__])
+        effects.flash2(x, y + 14, 2, 110, game_settings.BOSS_SUMMON_DELAY)   # 나타날 자리에서 보랏빛 그림자가 먼저 피어오름
+
+
+def update_summons(dt):
+    """불러내는 중인 그림자: 시간이 다 되면 그 자리에 나타나 바로 쫓아옴 (층을 통과했거나 쓰러졌으면 안 나타남)"""
+    for sm in summons[:]:
+        sm[0] -= dt
+        if sm[0] > 0:
+            continue
+        summons.remove(sm)
+        if cleared or player.hearts <= 0:
+            continue
+        s = sm[3]('blob', sm[1], sm[2])               # 같은 Enemy 클래스로 그림자를 만듦
         s.alert()
         enemies.append(s)
         game_world.add_object(s, game_world.LAYER_CHAR)
-        effects.burst(x, y + 8, 'px_lav', 10, 120)
-        effects.flash2(x, y + 14, 2, 110, 0.5)          # 바닥에서 보랏빛 그림자가 피어오름
+        effects.burst(sm[1], sm[2] + 8, 'px_lav', 10, 120)
 
 
 def boss_dark(e):
