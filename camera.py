@@ -41,16 +41,6 @@ SPIKE_L, SPIKE_S = 0.32, 0.09                   # 가시벽 가시의 길이, �
 STEEL_TIP, STEEL_LIT, STEEL_DARK = (235, 238, 250), (175, 180, 200), (95, 98, 120)   # 가시 색
 STAIR_TOP_W = 2.2                               # 위쪽 출구 계단 그림 너비 (타일)
 STAIR_SHADE = 0.6                               # 출구 계단 밝기: 0.6 = 벽 윗면과 같게, 1.0 = 바닥과 같게 (층 테마 색·보랏빛 조명도 같이 입힘)
-GATE_COL = ((133, 107, 123), 1.51)             # 옆 출구 쇠창살 색: 위쪽 출구 그림의 창살 색, 돌 평균보다 밝은 정도 (같은 방식으로 물들임)
-GATE_LIT = ((200, 175, 173), 2.3)              # 옆 출구 쇠창살 밝은 부분 (창끝, 받침 윗면)
-GATE_H = 0.75                                   # 옆 출구 쇠창살 높이 (타일)
-SIDE_W = 1.6                                    # 옆 출구 계단 전체 너비 (타일)
-PILLAR_W, PILLAR_H = 0.34, 0.85                 # 옆 출구 쇠창살 양옆 돌기둥 굵기, 높이 (타일)
-SIDE_LIGHT = 0.9                                # 옆 출구 계단 밝기 (1.0 = 바닥과 같게)
-SIDE_STEPS = 6                                  # 옆 출구 계단 칸 수
-SIDE_FADE = 0.85                                # 옆 출구 계단 바깥쪽 절반이 꼭대기로 갈수록 어두워지는 정도 (꼭대기 = 1 - 이 값)
-RAIL_W, RAIL_H = 0.26, 0.12                     # 옆 출구 돌 난간 두께, 디딤돌보다 높은 만큼 (타일)
-_gate_rgb = {}                                  # 옆 출구 쇠창살 색 (층 테마마다 한 번만 계산)
 STAIR_FADE = 0.15                               # 위쪽 출구 계단 그림의 위쪽 이만큼(비율)은 위로 갈수록 투명하게 (계단 끝이 심연 속으로 사라지게)
 WOOD, BAND, LID = (122, 86, 64), (72, 68, 84), (138, 100, 74)   # 나무통 색: 몸통, 쇠테, 뚜껑
 BARREL_LID = 0.25                               # AI 나무통 그림에서 위쪽 뚜껑 부분 비율 (몸통에는 그 아래만 감쌈)
@@ -280,21 +270,6 @@ class Group:
     def draw(self):
         for name, b in self.b.items():
             b.draw(name)
-
-
-def box3(b, x1, x2, z1, z2, h1, h2, tint=(1.0, 1.0, 1.0)):
-    """네모 블록 하나에서 보이는 면만 담음: 옆면(카메라 쪽), 앞면, 윗면.
-    tint: 색을 물들이는 비율 (r, g, b). AI 그림이면 보랏빛 조명도 같이 곱함"""
-    amb = AMBIENT if art.ok and AI_TILES else (1.0, 1.0, 1.0)
-
-    def col(s):
-        return [tuple(255 * s * t * a for t, a in zip(tint, amb))] * 4
-    if cx < x1:
-        b.quad([(x1, z1, h2), (x1, z2, h2), (x1, z2, h1), (x1, z1, h1)], UV, col(0.55))
-    if cx > x2:
-        b.quad([(x2, z2, h2), (x2, z1, h2), (x2, z1, h1), (x2, z2, h1)], UV, col(0.55))
-    b.quad([(x1, z2, h2), (x2, z2, h2), (x2, z2, h1), (x1, z2, h1)], UV, col(0.8))
-    b.quad([(x1, z1, h2), (x2, z1, h2), (x2, z2, h2), (x1, z2, h2)], UV, col(1.0))
 
 
 def spike(b, base, tip, side):
@@ -537,77 +512,6 @@ def draw_exit_sprite(c, r):
     sdl2.SDL_SetTextureBlendMode(img.texture, sdl2.SDL_BLENDMODE_BLEND)
     sdl2.SDL_RenderGeometry(_pc.renderer, img.texture, verts, 6, idx, 12)
 
-def gate_rgb(col):
-    """옆 출구 쇠창살 색: 위쪽 출구 그림이 물드는 방식 그대로 (그림 색 15% + 바닥·벽 평균 색 × 밝기 85%),
-    거기에 계단과 같은 SIDE_LIGHT 밝기·층 테마 색·보랏빛 조명을 곱함"""
-    key = (col, level.theme)
-    if key not in _gate_rgb:
-        tone = art._avg_color(art.STAIR_TONE_FROM) if art.ok and art.STAIR_TONE_FROM else None
-        tone = tone or (95, 85, 105)
-        t = TINTS[level.theme % len(TINTS)] if art.ok and AI_TILES else (1.0, 1.0, 1.0)
-        m = art.STAIR_TONE_MIX
-        (orig, k) = col
-        _gate_rgb[key] = tuple(min(255, (o * (1 - m) + tn * k * m) * SIDE_LIGHT * a * tt)
-                               for o, tn, a, tt in zip(orig, tone, AMBIENT, t))
-    return _gate_rgb[key]
-
-
-def draw_side_stairs(c, r):
-    """옆 출구 (위쪽 출구 계단 그림과 같은 모양): 왼쪽·오른쪽 담 틈(E) 바깥으로 SIDE_W 너비 꽉 찬 돌계단이 SIDE_STAIR_LEN 만큼 올라감
-    (높이 EXIT_STAIR_H, 주인공이 올라가는 높이와 같음). 양옆에 계단 따라 층층이 쌓인 낮은 돌 난간, 계단 밑에는 돌기둥 둘,
-    열쇠가 없으면 기둥 사이에 쇠창살. 위쪽 절반은 꼭대기로 갈수록 어두워져 어둠 속으로 사라짐.
-    SIDE_LIGHT 밝기에 층 테마 색·보랏빛 조명. 카메라에서 먼 것부터 그림"""
-    left = level.exit_dir == 'left'
-    sgn = -1 if left else 1                                     # 바깥쪽 x 방향
-    edge = c if left else c + 1                                 # 담 틈의 바깥 면 x
-    z0, z1 = r + 0.5 - SIDE_W / 2, r + 0.5 + SIDE_W / 2          # 계단 전체 (먼 쪽, 가까운 쪽)
-    n, L, top = SIDE_STEPS, game_settings.SIDE_STAIR_LEN, game_settings.EXIT_STAIR_H
-    t = TINTS[level.theme % len(TINTS)] if art.ok and AI_TILES else (1.0, 1.0, 1.0)
-    base = tuple(v * SIDE_LIGHT for v in t)
-    far, steps, near = Batch(), Batch(), Batch()                # 먼 쪽 난간 → 디딤돌 → 가까운 쪽 난간 순서로 그림
-    for i in reversed(range(n)):                                # 바깥(높은) 계단부터
-        a, b = edge + sgn * i * L / n, edge + sgn * (i + 1) * L / n
-        x1, x2 = min(a, b), max(a, b)
-        f = 1 - SIDE_FADE * max(0.0, (i / (n - 1) - 0.5) / 0.5) ** 1.5   # 아래쪽 절반은 그대로, 위쪽 절반만 어둠 속으로
-        tint = tuple(v * f for v in base)
-        h = (i + 1) * top / n
-        box3(far, x1, x2, z0, z0 + RAIL_W, 0, h + RAIL_H, tint)                          # 먼 쪽 난간
-        box3(steps, x1, x2, z0 + RAIL_W, z1 - RAIL_W, 0, h, tint)                        # 디딤돌 (바닥 높이부터 꽉 찬 계단)
-        box3(near, x1, x2, z1 - RAIL_W, z1, 0, h + RAIL_H, tint)                         # 가까운 쪽 난간
-    a, b = edge, edge + sgn * PILLAR_W                          # 계단 밑 돌기둥 자리 (담 틈 바로 바깥)
-    px1, px2 = min(a, b), max(a, b)
-    face, tex_top = wall_tex(c, r, 'face'), wall_tex(c, r, 'top')
-    far.draw(face)
-    pil = Batch()
-    box3(pil, px1, px2, z0, z0 + PILLAR_W, 0, PILLAR_H, base)                         # 먼 쪽 기둥
-    pil.draw(face)
-    steps.draw(tex_top)
-    if not server.has_key:
-        draw_side_gate((px1 + px2) / 2, z0 + PILLAR_W, z1 - PILLAR_W)
-    near.draw(face)
-    pil = Batch()
-    box3(pil, px1, px2, z1 - PILLAR_W, z1, 0, PILLAR_H, base)                         # 가까운 쪽 기둥
-    pil.draw(face)
-
-
-def draw_side_gate(x, za, zb):
-    """옆 출구의 쇠창살 (위쪽 출구 그림의 창살처럼): 두 기둥 사이(za ~ zb)를 담 줄 방향으로 막음.
-    굵은 세로 창살 5개 + 뾰족한 창끝 + 가로 받침 두 줄. 색은 위쪽 출구 그림의 창살 색을 같은 방식으로 물들임"""
-    col, lit = gate_rgb(GATE_COL), gate_rgb(GATE_LIT)
-    b = Batch()
-    n, w = 5, 0.07
-    for i in range(n):                                          # 세로 창살 (먼 쪽부터)
-        z = za + 0.08 + (zb - za - 0.16) * i / (n - 1)
-        b.quad([(x - w, z, GATE_H), (x + w, z, GATE_H), (x + w, z, 0), (x - w, z, 0)], UV, [col] * 4)
-        b.poly([(x - w * 1.4, z, GATE_H), (x + w * 1.4, z, GATE_H), (x, z, GATE_H + 0.16)],
-               NO_UV, [col, col, lit], (0, 1, 2))             # 창끝
-    for hh in (GATE_H * 0.25, GATE_H * 0.72):                   # 가로 받침: 옆면 + 윗면
-        b.quad([(x, za, hh + 0.05), (x, zb, hh + 0.05), (x, zb, hh - 0.05), (x, za, hh - 0.05)], UV, [col] * 4)
-        b.quad([(x - 0.05, za, hh + 0.05), (x + 0.05, za, hh + 0.05),
-                (x + 0.05, zb, hh + 0.05), (x - 0.05, zb, hh + 0.05)], UV, [lit] * 4)
-    b.draw()
-
-
 def draw_barrel(bx, bz, rad, h, n=10):
     """나무통: 몸통을 n 조각으로 둘러 세운 원통 + 둥근 뚜껑 (오른쪽이 밝음).
     AI 그림이 있으면 몸통에 AI 나무통 그림을 감싸고, 없으면 나무색 + 쇠테 두 줄. 카메라 쪽 조각만, 먼 조각부터"""
@@ -723,10 +627,7 @@ class WallRow:
                     img_draw('shadow', x, y - 6, 34 * s, 10 * s, 0.8)
                     draw_barrel(c + 0.5, r + 0.5, 0.38 * s, 0.95 * s)
             elif ch == 'E':                                        # 출구 계단 (담 다음에 그려서 계단이 담 위로 보임)
-                if level.exit_dir == 'top':
-                    draw_exit_sprite(c, r)                         # 위쪽 담 틈에서 바깥으로 올라가는 계단 (그림)
-                else:
-                    draw_side_stairs(c, r)                         # 옆 담 틈에서 바깥으로 올라가는 계단 (도형)
+                draw_exit_sprite(c, r)                             # 가장자리 담 틈에서 바깥으로 올라가는 계단
             elif ch == '^' and not art.spike_ok:
                 k = spike_rise(c, r)
                 if k > 0:

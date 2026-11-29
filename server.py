@@ -438,20 +438,16 @@ def ascend_progress():
 
 
 def check_exit(dt):
-    """출구 검사: 열쇠를 들고 가장자리 담 틈(E) 앞에 닿으면 바깥 계단을 걸어 올라감 (ASCEND_TIME 뒤 층 통과).
+    """출구 검사: 열쇠를 들고 위쪽 담 틈(E) 앞에 닿으면 바깥 계단을 걸어 올라감 (ASCEND_TIME 뒤 층 통과).
     담 틈 칸은 계단이 덮고 있어서 막혀 있고, 그 앞에 닿기만 하면 됨. 열쇠가 없으면 '잠김 처치/필요' 표시 (1.2초에 한 번)"""
     global locked_t, cleared, ascend_t
     locked_t = max(0.0, locked_t - dt)
     p = player
     ex, ey = level.exit_pos
-    if ascend_t > 0:                                   # 올라가는 중: 계단을 따라 바깥(위쪽 또는 옆)으로 걸어 올라감
+    if ascend_t > 0:                                   # 올라가는 중: 계단을 따라 위(먼 쪽)로 걸어 올라감
         ascend_t -= dt
-        if level.exit_dir == 'top':
-            d = ascend_progress() * game_settings.EXIT_STAIR_LEN * game_settings.TILE
-            p.x, p.y = ex, ey + d
-        else:
-            d = ascend_progress() * (game_settings.SIDE_STAIR_LEN + 0.5) * game_settings.TILE   # 담 틈 가운데에서 계단 끝까지
-            p.x, p.y = ex + (-d if level.exit_dir == 'left' else d), ey
+        d = ascend_progress() * game_settings.EXIT_STAIR_LEN * game_settings.TILE
+        p.x, p.y = ex, ey + d
         p.invuln = max(p.invuln, 0.2)
         if ascend_t <= 0:
             ascend_t = 0.0

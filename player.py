@@ -251,16 +251,12 @@ class Player:
         Player.image.draw(col, row, self.x, self.feet(), PLAYER_HEIGHT, flip)
 
     def draw_ascend(self):
-        """출구 계단을 올라가는 모습 (어둠 위에서 부름): 위쪽 출구는 뒷모습, 옆 출구는 옆모습으로 걸어 올라가다 꼭대기 어둠 속에서 흐려짐"""
+        """출구 계단을 올라가는 모습 (어둠 위에서 부름): 뒷모습으로 걸어 올라가다 꼭대기 어둠 속에서 흐려짐"""
         k = server.ascend_progress()
         t = 1 - server.ascend_t / game_settings.ASCEND_TIME
         alpha = 1.0 if t < 0.7 else max(0.0, (1 - t) / 0.3)
         draw_util.LIFT = k * game_settings.EXIT_STAIR_H * game_settings.TILE
-        if level.exit_dir == 'top':
-            Player.image.draw(int(t * 10) % 4, ROWS[('back', 'walk')], self.x, self.feet(), PLAYER_HEIGHT, alpha=alpha)
-        else:
-            Player.image.draw(int(t * 10) % 4, ROWS[('side', 'walk')], self.x, self.feet(), PLAYER_HEIGHT,
-                              'h' if level.exit_dir == 'left' else '', alpha=alpha)
+        Player.image.draw(int(t * 10) % 4, ROWS[('back', 'walk')], self.x, self.feet(), PLAYER_HEIGHT, alpha=alpha)
         draw_util.LIFT = 0.0
 
     def draw_aim(self):

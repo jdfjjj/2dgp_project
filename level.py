@@ -17,7 +17,6 @@ start = (0, 0)                           # 시작 위치 (화면 좌표)
 flow = {}                                # 칸 → 주인공까지 걸음 수 (길 찾기)
 flow_from = None                         # 마지막으로 길 찾기를 계산한 주인공 칸
 exit_pos = (0, 0)                        # 출구 위치 (화면 좌표)
-exit_dir = 'top'                         # 출구 계단이 이어지는 쪽: 'top'(위쪽 가장자리), 'left', 'right'
 
 
 def tile_center(c, r):
@@ -50,22 +49,18 @@ def random_spots(n, avoid, min_d):
 
 
 def place_exit(min_d):
-    """출구(바깥 계단): 가장자리 담 한 칸을 뚫어서 E. EXIT_SIDE_CHANCE 확률로 왼쪽·오른쪽 담, 나머지는 위쪽 담.
-    주인공은 그 칸 앞에서 멈추고, 열쇠를 들고 닿으면 담 틈 바깥 계단을 올라감 (없으면 '잠김').
-    시작 위치에서 min_d 이상 떨어진 곳 중에서 고름 (가시벽 구간은 피함)"""
-    global exit_pos, exit_dir
-    top = [(c, 0, 'top') for c in range(2, COLS - 2) if grid[0][c] == '#' and grid[1][c] == '.']
-    side = [(0, r, 'left') for r in range(2, ROWS - 5) if grid[r][0] == '#' and grid[r][1] == '.']
-    side += [(COLS - 1, r, 'right') for r in range(2, ROWS - 5) if grid[r][COLS - 1] == '#' and grid[r][COLS - 2] == '.']
-    cand = side if side and random.random() < game_settings.EXIT_SIDE_CHANCE else top
+    """출구(바깥 계단): 위쪽 가장자리 담 한 칸을 뚫어서 E. 그 칸은 계단 그림이 덮고, 주인공은 그 앞에서 멈춤
+    (열쇠를 들고 닿으면 계단을 올라감, 없으면 '잠김'). 시작 위치에서 min_d 이상 떨어진 곳 중에서 고름"""
+    global exit_pos
+    cand = [c for c in range(2, COLS - 2) if grid[0][c] == '#' and grid[1][c] == '.']
 
-    def dist(k):
-        x, y = tile_center(k[0], k[1])
+    def dist(c):
+        x, y = tile_center(c, 0)
         return math.hypot(x - start[0], y - start[1])
     far = [c for c in cand if dist(c) >= min_d]
-    c, r, exit_dir = random.choice(far or sorted(cand, key=lambda k: -dist(k))[:5])
-    grid[r][c] = 'E'
-    exit_pos = tile_center(c, r)
+    c = random.choice(far or sorted(cand, key=lambda k: -dist(k))[:5])
+    grid[0][c] = 'E'
+    exit_pos = tile_center(c, 0)
 
 
 def near_floor(x, y):
