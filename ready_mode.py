@@ -89,7 +89,7 @@ def draw():
     sp = 14 if k == 'dark' else 0                                # 정전층은 경고 줄이 하나 더 있어서 위아래로 벌림
     say('%d층 - %s' % (f + 1, floors.KIND_NAME[k]), W / 2, cy + 66 + sp, 36, 'l', 'center', 'pixel')
     goal = {'boss': '보스를 쓰러뜨리세요',
-            'chase': '열쇠를 삼킨 적을 찾아 쓰러뜨리세요'}.get(k, '적 %d마리를 처치하세요' % server.need)
+            'chase': '열쇠를 가진 적을 찾아 쓰러뜨리세요'}.get(k, '적 %d마리를 처치하세요' % server.need)
     say(goal, W / 2, cy + 12 + sp, 20, 'w', 'center', 'pixel')
     if k == 'dark':                                              # 정전층 경고: 목표 아래에 빛 아이콘 + 빨간 글씨, 뒤에 빨간 빛이 맥박처럼 깜빡임
         beat = 0.5 + 0.5 * math.sin(clock * 6)                   # 0 → 1 → 0 (1초에 한 번쯤)

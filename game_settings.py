@@ -31,7 +31,7 @@ GEN_DIR = os.path.join(BASE_DIR, 'escape_assets')
 RECORD_FILE = os.path.join(BASE_DIR, 'best_floor.txt')   # 최고 층 기록 파일 (각자 기록이라 저장소에는 안 올림)
 TITLE = 'IN THE DARK'
 FULLSCREEN = True                # True면 풀스크린으로 시작 (F11 로 창 ↔ 풀스크린), 작업할 때는 False 로 바꿔도 됨
-START_FLOOR = 3                  # 시작 층 (0 = 1층). 확인할 때만 올려서 그 층부터 바로 시작
+START_FLOOR = 0                  # 시작 층 (0 = 1층). 확인할 때만 올려서 그 층부터 바로 시작
 
 # ─────────── 키 ───────────
 KEY_UP = (SDLK_w,)

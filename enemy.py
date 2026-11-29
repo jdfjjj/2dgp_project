@@ -1,3 +1,4 @@
+import heapq
 import math
 import random
 
@@ -18,6 +19,32 @@ KNOCK_SPEED = 260                                # 맞았을 때 밀려나는 �
 HOP_WALL = '#SEU'                                # 튀는 그림자가 뛰어넘지 못하는 칸 (벽, 가시벽, 출구)
 HOP_BLOCK = '#SEUB'                              # 내려앉을 때 몸이 겹치면 안 되는 칸 (벽, 가시벽, 출구, 나무통)
 HOP_MIN = 48                                     # 이보다 가까우면 뛰지 않고 그냥 걸어서 부딪힘 (px)
+
+
+_safe = (None, {})                               # 달아나는 적의 길잡이: (주인공 칸, 칸 → 값). 주인공이 다른 칸으로 가면 다시 계산
+
+
+def safety_map():
+    """달아나는 적의 길잡이 (칸 → 값, 작을수록 안전): 주인공까지 걸음 수(level.flow)에 -1.2 를 곱한 뒤
+    이웃 칸끼리 +1 씩 퍼뜨림. 값이 작아지는 쪽으로 가면 주인공에게서 멀어지되, 막다른 모서리에 갇히지 않고
+    주인공 옆을 돌아 넓은 쪽으로 빠져나감 (주인공이 다른 칸으로 옮겼을 때만 다시 계산)"""
+    global _safe
+    key = (level.flow_from, id(level.grid))
+    if _safe[0] == key:
+        return _safe[1]
+    m = {k: -1.2 * v for k, v in level.flow.items()}
+    heap = [(v, k) for k, v in m.items()]
+    heapq.heapify(heap)
+    while heap:
+        v, (c, r) = heapq.heappop(heap)
+        if v > m[(c, r)]:
+            continue
+        for n in ((c + 1, r), (c - 1, r), (c, r + 1), (c, r - 1)):
+            if n in m and v + 1 < m[n]:
+                m[n] = v + 1
+                heapq.heappush(heap, (v + 1, n))
+    _safe = (key, m)
+    return m
 
 
 class Enemy:
@@ -208,20 +235,40 @@ class Enemy:
             self.step(ux * s, uy * s)
 
     def flee(self, dt, p):
-        """빛을 든 빛 도둑: 주인공 반대쪽으로 달아남 (느려짐)"""
+        """빛을 든 빛 도둑, 열쇠를 가진 적: 주인공에게서 달아남. 길잡이(safety_map)에서 값이 가장 작은 이웃 칸으로 가서
+        모서리에 갇히지 않고 넓은 쪽으로 빠져나감 (빛 도둑만 느려짐)"""
         if self.keyed:                                   # 열쇠를 삼킨 큰 그림자: 나를 놓치고 LOSE_TIME 이 지나면 다시 어슬렁
             self.lost_t = 0.0 if self.sees(p) else self.lost_t + dt
             if self.lost_t > game_settings.LOSE_TIME:
                 self.state = 'wander'
                 self.pick_wander()
                 return
-        dx, dy = self.x - p.x, self.y - p.y
-        d = max(1.0, math.hypot(dx, dy))
         s = self.chase_speed * (game_settings.THIEF_SLOW if self.kind == 'thief' else 1.0) * dt   # 빛 도둑만 느려짐
-        ox, oy = self.x, self.y
+        tx, ty = self.flee_target(p)
+        dx, dy = tx - self.x, ty - self.y
+        d = math.hypot(dx, dy)
+        if d < 1:
+            return
         self.step(dx / d * s, dy / d * s)
-        if abs(self.x - ox) + abs(self.y - oy) < 0.01:      # 벽에 막히면 옆으로 비켜 감
-            self.step(-dy / d * s, dx / d * s)
+
+    def flee_target(self, p):
+        """달아날 곳 (월드 x, y): 길잡이 값이 지금 칸보다 작은 이웃 칸 중 가장 작은 칸의 가운데
+        (대각선은 양옆 칸이 둘 다 열려 있을 때만). 그런 칸이 없으면 주인공 반대쪽"""
+        m = safety_map()
+        c, r = level.cell_of(self.x, self.y)
+        here = m.get((c, r))
+        best = None
+        if here is not None:
+            for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                v = m.get((c + dc, r + dr))
+                if v is None or v >= here or (best and v >= best[0]):
+                    continue
+                if dc and dr and ((c + dc, r) not in m or (c, r + dr) not in m):
+                    continue
+                best = (v, c + dc, r + dr)
+        if best:
+            return level.tile_center(best[1], best[2])
+        return self.x + (self.x - p.x), self.y + (self.y - p.y)
 
     def stat(self, name):
         """설정값: 보스면 BOSS_ 가 붙은 값 (예: SLAM_RADIUS → BOSS_SLAM_RADIUS), 아니면 그대로"""
