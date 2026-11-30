@@ -8,7 +8,7 @@ from pico2d import load_image
 import game_settings
 import draw_util
 
-ASSET_VERSION = 'w3e'
+ASSET_VERSION = 'w3f'
 
 
 def gp(name):
@@ -342,6 +342,19 @@ HEART_ICON = [
     '....o....',
 ]
 
+SHIELD_PAL = {'o': (40, 28, 80), 'L': (190, 160, 255), 'l': (120, 90, 210), 'W': (240, 230, 255)}
+SHIELD_ICON = [                          # 방어막 (9 × 9)
+    '.ooooooo.',
+    'oWWLLLLlo',
+    'oWLLLLLlo',
+    'oLLLLLLlo',
+    'oLLLLLllo',
+    '.oLLLllo.',
+    '..oLllo..',
+    '...olo...',
+    '....o....',
+]
+
 KEY_PAL = {'Y': (255, 215, 110), 'D': (180, 130, 40)}
 KEY_ICON = [                             # 열쇠 (11 × 5)
     '.YY........',
@@ -463,6 +476,7 @@ def build_images():
     sprite('i_heart', HEART_ICON, HEART_PAL)
     sprite('i_heart_e', HEART_ICON, HEART_EMPTY_PAL)
     sprite('i_key', KEY_ICON, KEY_PAL)
+    sprite('i_shield', SHIELD_ICON, SHIELD_PAL)
     for name, col in SOLIDS.items():
         gen(name, 1, 1, lambda x, y, col=col: col)
 

@@ -334,6 +334,14 @@ def hurt_player(sx, sy, dmg=1):
     p = player
     if p.invuln > 0 or p.hearts <= 0:
         return
+    if p.shield > 0:                               # 방어막: 방어막이 공격을 한 번 막아 줌: 하트는 그대로, 잠깐 무적
+        p.shield -= 1
+        p.invuln = game_settings.INVULN_TIME
+        sounds.play('gold', 0.8)
+        juice.shake(game_settings.SHAKE_HURT * 0.5, 0.15)
+        effects.burst(p.x, p.y + 30, 'px_lav', 16, 140)
+        effects.text(p.x, p.y + 70, '-1', 'l', icon='i_shield')
+        return
     p.hearts -= dmg
     sounds.play('hurt')
     juice.shake(game_settings.SHAKE_HURT, 0.25)   # 맞으면 화면이 흔들림

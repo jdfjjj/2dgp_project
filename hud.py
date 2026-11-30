@@ -35,11 +35,14 @@ def draw():
 
 
 def draw_hearts(y):
-    """하트: 남은 하트는 빨갛게, 잃은 하트는 비어 있게 (도트 3배)"""
+    """하트: 남은 하트는 빨갛게, 잃은 하트는 비어 있게 (도트 3배). 남은 방어막은 하트 뒤에 보랏빛 방패로"""
     p = server.player
-    for i in range(game_settings.MAX_HEARTS):
+    n = p.max_hearts
+    for i in range(n):
         name = 'i_heart' if i < p.hearts else 'i_heart_e'
         img_draw(name, 32 + i * 36, y, 27, 24)
+    for i in range(p.shield):
+        img_draw('i_shield', 38 + (n + i) * 36, y, 27, 27)
 
 
 def draw_goal(y):

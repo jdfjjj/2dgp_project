@@ -182,6 +182,12 @@ def draw_icon(c, x, y):
         img_draw('glow_l', x, y, 76, 76, 0.3)
         if player.Player.image:
             player.Player.image.draw(0, 1, x, y - 33, 66)       # 도트 2배 (주인공 키 33px)
+    elif c['icon'] == 'heart':                                   # 보스층 하트: 빨간 하트 (도트 5배)
+        img_draw('glow_r', x, y, 76, 76, 0.3)
+        img_draw('i_heart', x, y, 45, 40)
+    elif c['icon'] == 'shield':                                  # 방어막: 보랏빛 방패 (도트 5배)
+        img_draw('glow_l', x, y, 76, 76, 0.4)
+        img_draw('i_shield', x, y, 45, 45)
     else:
         img_draw('glow_y', x, y, 64, 64, 0.4)
         img_draw('i_light', x, y, 34, 34)

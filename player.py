@@ -8,6 +8,7 @@ import game_framework
 import level
 import effects
 import server
+import floors
 import sheet
 import draw_util
 import art
@@ -129,7 +130,10 @@ class Player:
         self.atk_cd = 0.0        # 다음 공격까지 남은 시간
         self.throw_cd = 0.0  # 다음 던지기까지 남은 시간
         self.pose_t = 0.0        # 공격 자세 남은 시간
-        self.hearts = game_settings.MAX_HEARTS
+        boss = floors.is_boss(server.floor)        # 특별 강화(하트, 방어막)는 보스층에서만 더해짐
+        self.max_hearts = int(server.ST['max_hearts']) if boss else game_settings.MAX_HEARTS
+        self.hearts = self.max_hearts
+        self.shield = int(server.ST['shield']) if boss else 0   # 공격을 막아 줄 방어막 수
         self.invuln = 0.0        # 무적 남은 시간
         self.hurt_t = 0.0        # 피격 그림 남은 시간
         self.kx = self.ky = 0.0  # 맞고 밀려나는 속도
@@ -240,6 +244,8 @@ class Player:
         if self.invuln > 0 and self.hearts > 0 and int(self.invuln * 14) % 2 == 0:
             return                                 # 무적 시간엔 깜빡임
         img_draw('shadow', self.x, self.feet() + 2, 34, 9, 0.9)
+        if self.shield > 0:                        # 방어막: 몸 뒤로 보랏빛 막이 숨쉬듯 은은하게
+            img_draw('glow_l', self.x, self.feet() + 30, 88, 96, 0.45 + 0.1 * math.sin(self.clock * 4))
         if self.hurt_t > 0 and self.view == 'side':
             self.draw_frame('hurt', 0)             # 맞은 순간엔 피격 그림
         else:

@@ -15,6 +15,8 @@ NORMAL = [
     dict(id='soul', name='처치 보상', desc=['처치할 때 빛 +1'], icon='light', max=3, eff=[('kill_light', '+', 1)]),
 ]
 SPECIAL = [
+    dict(id='life', name='', desc=['보스층에서', '하트 +1'], icon='heart', max=3, eff=[('max_hearts', '+', 1)]),
+    dict(id='guard', name='', desc=['보스층에서', '공격 1번 막기'], icon='shield', max=2, eff=[('shield', '+', 1)]),
     dict(id='blade', name='', desc=['사거리 +18', '공격 피해 +1'], icon='fan', max=1,
          eff=[('reach', '+', 18), ('dmg', '+', 1)]),
     dict(id='vessel', name='', desc=['최대 빛 +12', '층마다 빛 +4'], icon='light', max=1,
