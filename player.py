@@ -14,8 +14,8 @@ import art
 from draw_util import img_draw, IMG
 
 Flash_TIME = 0.3                 # 베기 궤적 이펙트 시간 (effects.Flash.TIME 과 같게): 이 동안 부채꼴을 숨김
-PIXEL = 33                       # 도트 그림의 주인공 키 (px)
-PLAYER_HEIGHT = PIXEL * 2        # 화면에 보일 키 = 도트 2배
+PIXEL = 44                       # 도트 그림의 주인공 키 (px)
+PLAYER_HEIGHT = 66        # 화면에 보일 키 = 도트 2배
 IDLE_FPS = 3                     # 대기 동작: 1초에 넘기는 장 수
 ROWS = {                         # player.png 줄 번호: (바라보는 쪽, 동작)
     ('side', 'idle'): 0, ('side', 'walk'): 1, ('side', 'attack'): 2, ('side', 'hurt'): 3,

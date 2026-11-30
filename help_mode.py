@@ -23,7 +23,9 @@ FLOORS = [                       # (이름, 이름 색, 설명 줄들)
 FLOOR_NOTE = ['층 종류는 판마다 달라져요 (1~3층은 사냥, 5층마다 보스)',
               '열쇠를 들고 맵 위쪽 계단으로 가면 다음 층이에요']
 ARROW_X = 70                     # 화면 가운데(쪽 번호)에서 왼쪽·오른쪽 화살표까지 (px)
-ARROW_Y = 34                     # 화살표·쪽 번호 높이
+ARROW_Y = 60                     # 화살표·쪽 번호 높이
+FOE_GAP = 280                    # 적 카드 사이 가로 간격 (px)
+FOE_FEET = (400, 220)            # 적 카드 위 줄·아래 줄의 발 높이
 KEYS = [('WASD', '이동'), ('클릭', '바라보는 쪽으로 부채꼴 공격'), ('스페이스', '빛을 던져 앞을 밝힘'),
         ('ESC', '일시정지'), ('F1', '게임 방법')]
 FOES = [                         # (enemies.png 줄, 체력, 설명 줄들). 적 이름은 쓰지 않고 그림으로 구분 (PRD 11.2)
@@ -31,6 +33,7 @@ FOES = [                         # (enemies.png 줄, 체력, 설명 줄들). 적
     (1, 1, ['쉬지 않고 뛰어다녀요', '공중에선 베이지 않아요']),
     (2, 2, ['닿으면 빛을 훔쳐 달아나요', '처치하면 돌려받아요']),
     (3, 3, ['빛을 맞혀야 벨 수 있어요', '가까우면 내려찍어요']),
+    (4, 5, ['5층마다 나오는 보스', '빛을 맞혀야 벨 수 있어요', '그림자를 부르고 어둠을 퍼뜨려요']),
 ]
 TIPS = ['빛이 많을수록 멀리 보이지만, 적도 멀리서 알아채요',
         '빛은 시간이 지나면 줄어요. 빛 조각을 줍거나 적을 처치하면 다시 차요',
@@ -152,17 +155,21 @@ def draw_keys():
 
 
 def draw_foes():
-    for i, (row, hp, lines) in enumerate(FOES):               # 적 그림 + 체력 칸(벨 수 있는 횟수) + 특징
-        yc = 432 - i * 84                                     # 줄 가운데: 그림과 글 묶음을 둘 다 이 높이에 맞춤
+    """적 카드: 위 줄 3개, 아래 줄 2개. 칸마다 적 그림(발이 같은 높이) + 체력 칸(벨 수 있는 횟수) + 특징"""
+    for i, (row, hp, lines) in enumerate(FOES):
+        line = 0 if i < 3 else 1
+        n = 3 if line == 0 else len(FOES) - 3
+        x = W / 2 + ((i if line == 0 else i - 3) - (n - 1) / 2) * FOE_GAP
+        feet = FOE_FEET[line]
         dh = enemy.ENEMY_PX[row] * 2                          # 적마다 다른 그림 키
         if img:
-            img.draw(int(clock * 6) % 4, row, OX + 330 - (16 if row == 3 else 0), yc - dh / 2, dh)   # 큰 그림자는 몸이 넓어서 왼쪽으로
-        top = yc + (20 + len(lines) * 24) / 2                 # 체력 칸 + 설명 줄 묶음의 위쪽
-        for k in range(hp):
-            box('panel', OX + 400 + k * 14, top - 8, OX + 412 + k * 14, top)
-            box('px_gold', OX + 401 + k * 14, top - 7, OX + 411 + k * 14, top - 1)
-        for j, line in enumerate(lines):
-            say(line, OX + 400, top - 28 - j * 24, 17, 'p', 'left', 'pixel')
+            img.draw(int(clock * 6) % 4, row, x, feet, dh)
+        for k in range(hp):                                   # 체력 칸: 가운데 정렬
+            bx = x - hp * 7 + k * 14
+            box('panel', bx, feet - 22, bx + 12, feet - 14)
+            box('px_gold', bx + 1, feet - 21, bx + 11, feet - 15)
+        for j, text in enumerate(lines):
+            say(text, x, feet - 40 - j * 22, 16, 'p', 'center', 'pixel')
 
 
 def draw_tips():
