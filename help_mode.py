@@ -26,7 +26,7 @@ ARROW_X = 70                     # 화면 가운데(쪽 번호)에서 왼쪽·�
 ARROW_Y = 45                     # 화살표·쪽 번호 높이
 FOE_GAP = 280                    # 적 카드 사이 가로 간격 (px)
 FOE_FEET = (400, 220)            # 적 카드 위 줄·아래 줄의 발 높이
-KEYS = [('WASD', '이동'), ('좌클릭', '부채꼴모양으로 공격'), ('스페이스', '빛을 던져 앞을 밝히고, 맞은 적을 기절시킴'),
+KEYS = [('WASD', '이동'), ('좌클릭', '부채꼴모양으로 공격'), ('SPACE', '빛을 던져 앞을 밝히고, 맞은 적을 기절시킴'),
         ('ESC', '일시정지'), ('F1', '게임 방법')]
 FOES = [                         # (enemies.png 줄, 체력, 설명 줄들). 적 이름은 쓰지 않고 그림으로 구분 (PRD 11.2)
     (0, 1, ['닿으면 피해를 입어요']),
@@ -144,12 +144,12 @@ def draw_floors():
         for j, line in enumerate(lines):
             say(line, OX + 310, top - j * 24, 17, 'p', 'left', 'pixel')
     for j, note in enumerate(FLOOR_NOTE):
-        say('·  ' + note, OX + 180, 140 - j * 30, 16, 'w', 'left', 'pixel')
+        say('·  ' + note, OX + 180, 150 - j * 30, 16, 'w', 'left', 'pixel')
 
 
 def draw_keys():
     for i, (key, desc) in enumerate(KEYS):                    # 키 모양 칸 + 설명
-        y = 430 - i * 60
+        y = 420 - i * 60
         box('px_gold', OX + 248, y - 20, OX + 372, y + 20, 0.6)
         box('panel', OX + 250, y - 18, OX + 370, y + 18)
         say(key, OX + 310, y, 18, 'y', 'center', 'pixel')
@@ -176,7 +176,7 @@ def draw_foes():
 
 def draw_tips():
     for j, tip in enumerate(TIPS):
-        say('·  ' + tip, OX + 130, 420 - j * 56, 18, 'p', 'left', 'pixel')
+        say('·  ' + tip, OX + 130, 445 - j * 56, 18, 'p', 'left', 'pixel')
 
 
 def draw():
