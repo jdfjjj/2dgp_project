@@ -36,7 +36,10 @@ PAD = 4                                         # 맵 바깥에 둘러 그릴 �
 VOID_FADE = 5                                   # 바깥 심연의 가장 먼 줄 수: 점점 검게 해서 끝이 일자로 끊겨 보이지 않게
 CLIFF = 2.5                                     # 탑 바깥 심연의 깊이 (타일): 맵 바깥은 바닥보다 이만큼 아래
 PARAPET = 0.4                                   # 맵 가장자리 낮은 돌 담 높이 (타일)
-PIT_D = 1.3                                     # 구덩이 깊이 (타일)
+PIT_D = 2.0                                     # 구덩이 깊이 (타일)
+PIT_WALL = (0.7, 0.05)                          # 구덩이 안쪽 돌벽 밝기 (위, 아래)
+PIT_BOTTOM = 0.16                               # 구덩이 밑바닥 밝기 (가운데)
+PIT_EDGE_DARK = 0.25                            # 구덩이 밑바닥 가장자리(벽 밑) 밝기 = 가운데의 이만큼
 SPIKE_L, SPIKE_S = 0.32, 0.09                   # 가시벽 가시의 길이, 밑동 반지름 (타일)
 STEEL_TIP, STEEL_LIT, STEEL_DARK = (235, 238, 250), (175, 180, 200), (95, 98, 120)   # 가시 색
 STAIR_TOP_W = 2.2                               # 위쪽 출구 계단 그림 너비 (타일)
@@ -413,26 +416,52 @@ def floor_uv(c, r):
     return [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
 
 
+def pit_rim_dist(x, z):
+    """구덩이 밑바닥 한 점(타일 좌표)에서 가장 가까운 구덩이 가장자리(구덩이가 아닌 칸)까지 거리 (타일)"""
+    best = 9.0
+    for r in range(int(math.floor(z)) - 2, int(math.floor(z)) + 3):
+        for c in range(int(math.floor(x)) - 2, int(math.floor(x)) + 3):
+            if cell(c, r) == 'O':
+                continue
+            dx = max(c - x, 0.0, x - (c + 1))
+            dz = max(r - z, 0.0, z - (r + 1))
+            best = min(best, math.hypot(dx, dz))
+    return best
+
+
 def draw_pits():
-    """구덩이: 바닥보다 PIT_D 만큼 꺼진 밑바닥 + 안쪽 벽 (위는 밝고 아래로 갈수록 거의 검게).
+    """구덩이: 바닥보다 PIT_D 만큼 꺼진 밑바닥 + 안쪽 돌벽 (위는 밝고 아래로 갈수록 거의 검게).
+    밑바닥은 바닥 돌 그림을 어둡게 깔고, 가장자리(벽 밑)일수록 더 어둡게 (칸을 2 × 2 로 나눠 꼭짓점마다 밝기).
     바닥보다 먼저 그려서, 앞쪽 바닥이 구덩이 안쪽을 자연스럽게 가리게 함"""
     bottom, walls = Batch(), Batch()
     d = -PIT_D
+    top, low = PIT_WALL
+
+    def shade(x, z):
+        k = min(1.0, pit_rim_dist(x, z) / 0.9)
+        return PIT_BOTTOM * (PIT_EDGE_DARK + (1 - PIT_EDGE_DARK) * k)
+
     c0, c1, r0, r1 = map_range()                    # 화면에 보일 수 있는 칸만
     for r in range(r0, r1):
         for c in range(c0, c1):
             if level.grid[r][c] != 'O':
                 continue
-            bottom.quad([(c, r, d), (c + 1, r, d), (c + 1, r + 1, d), (c, r + 1, d)], UV, 0.15)
+            for sz in (0.0, 0.5):
+                for sx in (0.0, 0.5):
+                    x0, z0, x1, z1 = c + sx, r + sz, c + sx + 0.5, r + sz + 0.5
+                    uv = [(sx, sz), (sx + 0.5, sz), (sx + 0.5, sz + 0.5), (sx, sz + 0.5)]
+                    bottom.quad([(x0, z0, d), (x1, z0, d), (x1, z1, d), (x0, z1, d)], uv,
+                                [shade(x0, z0), shade(x1, z0), shade(x1, z1), shade(x0, z1)])
             if cell(c, r - 1) != 'O':                      # 안쪽 위쪽 벽 (정면으로 보임)
-                walls.quad([(c, r, 0), (c + 1, r, 0), (c + 1, r, d), (c, r, d)], UV, [1.0, 1.0, 0.08, 0.08])
+                walls.quad([(c, r, 0), (c + 1, r, 0), (c + 1, r, d), (c, r, d)], UV, [top, top, low, low])
             if cell(c - 1, r) != 'O' and cx > c:           # 안쪽 왼쪽 벽 (카메라가 오른쪽에 있을 때 보임)
-                walls.quad([(c, r, 0), (c, r + 1, 0), (c, r + 1, d), (c, r, d)], UV, [0.7, 0.7, 0.05, 0.05])
+                walls.quad([(c, r, 0), (c, r + 1, 0), (c, r + 1, d), (c, r, d)], UV,
+                           [top * 0.7, top * 0.7, low * 0.7, low * 0.7])
             if cell(c + 1, r) != 'O' and cx < c + 1:       # 안쪽 오른쪽 벽 (카메라가 왼쪽에 있을 때 보임)
-                walls.quad([(c + 1, r + 1, 0), (c + 1, r, 0), (c + 1, r, d), (c + 1, r + 1, d)],
-                           UV, [0.7, 0.7, 0.05, 0.05])
-    bottom.draw('a_pit' if art.ok else 't_pit')
-    walls.draw('a_pitrim' if art.ok else 't_wall%d' % level.theme)
+                walls.quad([(c + 1, r + 1, 0), (c + 1, r, 0), (c + 1, r, d), (c + 1, r + 1, d)], UV,
+                           [top * 0.7, top * 0.7, low * 0.7, low * 0.7])
+    bottom.draw('a_floor0' if art.ok else 't_pit')
+    walls.draw('a_wfront0' if art.ok else 't_wall%d' % level.theme)
 
 
 def draw_void():
