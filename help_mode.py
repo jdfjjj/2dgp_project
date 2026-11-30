@@ -1,15 +1,29 @@
-"""게임 방법 화면: 키 설명, 적 그림 + 체력 + 특징, 팁 3줄.
-타이틀 메뉴·게임 중 F1·일시정지 메뉴에서 push 해서 띄우고, ESC·F1·스페이스·엔터·클릭으로 닫음 (pop)"""
+"""게임 방법 화면: 층 종류, 조작, 적, 팁 네 쪽을 화살표로 넘겨 봄 (1 / 4).
+타이틀 메뉴·게임 중 F1·일시정지 메뉴에서 push 해서 띄움.
+← → (A D)·화살표 클릭으로 넘기고, 스페이스·엔터는 다음 쪽 (마지막 쪽이면 닫기), ESC·F1 로 닫음 (pop)"""
 from pico2d import (get_events, clear_canvas, update_canvas, SDL_QUIT, SDL_KEYDOWN, SDL_KEYUP,
-                    SDL_MOUSEBUTTONDOWN, SDLK_ESCAPE, SDLK_F1, SDLK_SPACE, SDLK_RETURN)
+                    SDL_MOUSEBUTTONDOWN, SDLK_ESCAPE, SDLK_F1, SDLK_SPACE, SDLK_RETURN, SDLK_LEFT, SDLK_RIGHT)
 
+import game_settings
 from game_settings import W, H
 import game_framework
 import server
 import sheet
 import enemy
+import sounds
 from draw_util import box, say
 
+PAGES = ['층 종류', '조작', '적', '팁']
+FLOORS = [                       # (이름, 이름 색, 설명 줄들)
+    ('사냥', 'y', ['정해진 수만큼 적을 처치하면 열쇠가 나와요']),
+    ('추적', 'o', ['머리 위에 열쇠가 있는 큰 그림자를 찾아', '쓰러뜨리면 열쇠가 나와요']),
+    ('정전', 'r', ['빛이 빨리 꺼져요', '대신 빛 조각이 많이 떨어져 있어요']),
+    ('보스', 'l', ['5층마다 나와요. 보스를 쓰러뜨려요']),
+]
+FLOOR_NOTE = ['층 종류는 판마다 달라져요 (1~3층은 사냥, 5층마다 보스)',
+              '열쇠를 들고 맵 위쪽 계단으로 가면 다음 층이에요']
+ARROW_X = 70                     # 화면 가운데(쪽 번호)에서 왼쪽·오른쪽 화살표까지 (px)
+ARROW_Y = 34                     # 화살표·쪽 번호 높이
 KEYS = [('WASD', '이동'), ('클릭', '바라보는 쪽으로 부채꼴 공격'), ('스페이스', '빛을 던져 앞을 밝힘'),
         ('ESC', '일시정지'), ('F1', '게임 방법')]
 FOES = [                         # (enemies.png 줄, 체력, 설명 줄들). 적 이름은 쓰지 않고 그림으로 구분 (PRD 11.2)
@@ -20,15 +34,19 @@ FOES = [                         # (enemies.png 줄, 체력, 설명 줄들). 적
 ]
 TIPS = ['빛이 많을수록 멀리 보이지만, 적도 멀리서 알아채요',
         '빛은 시간이 지나면 줄어요. 빛 조각을 줍거나 적을 처치하면 다시 차요',
-        '정해진 수만큼 처치하면 열쇠가 나와요. 열쇠를 들고 맵 위쪽 계단으로 가요']
+        '정해진 수만큼 처치하면 열쇠가 나와요. 열쇠를 들고 맵 위쪽 계단으로 가요',
+        '층을 깰 때마다 강화 카드를 하나 골라요',
+        '큰 그림자가 내려찍기 전엔 바닥에 경고가 떠요. 얼른 피해요']
 img = None
 clock = 0.0
+page = 0                         # 지금 보는 쪽 (0부터)
 OX = (W - 960) / 2               # 화면이 960보다 넓으면 배치 전체를 가운데로 옮기는 만큼
 
 
 def init():
-    global img, clock
+    global img, clock, page
     clock = 0.0
+    page = 0
     img = sheet.load('enemies.png', 4, 5, per_row=True, pixel=enemy.ENEMY_PX[0],
                      heights=enemy.ENEMY_PX, eyes=True)       # 게임과 같은 적 그림 (한 번만 불러와서 같이 씀)
 
@@ -45,6 +63,15 @@ def resume():
     pass
 
 
+def turn(d):
+    """d 쪽만큼 넘김 (처음·마지막 쪽에서 더 못 넘기면 그대로)"""
+    global page
+    p = max(0, min(len(PAGES) - 1, page + d))
+    if p != page:
+        page = p
+        sounds.play('ui')
+
+
 def handle_events():
     for e in get_events():
         if e.type == SDL_QUIT:
@@ -52,10 +79,27 @@ def handle_events():
         elif e.type == SDL_KEYUP:
             if server.player:
                 server.player.handle_event(e)                 # 게임 중에 열었으면 뗀 이동키도 기억
-        elif clock > 0.2 and ((e.type == SDL_KEYDOWN and e.key in (SDLK_ESCAPE, SDLK_F1, SDLK_SPACE, SDLK_RETURN))
-                              or e.type == SDL_MOUSEBUTTONDOWN):
-            game_framework.pop_mode()                         # 닫으면 연 화면(타이틀, 게임, 일시정지)으로
-            return
+        elif clock <= 0.2:
+            continue                                          # 연 순간 누른 키·클릭으로 바로 닫히지 않게
+        elif e.type == SDL_KEYDOWN:
+            if e.key in (SDLK_ESCAPE, SDLK_F1):
+                game_framework.pop_mode()                     # 닫으면 연 화면(타이틀, 게임, 일시정지)으로
+                return
+            if e.key in (SDLK_LEFT,) + game_settings.KEY_LEFT:
+                turn(-1)
+            elif e.key in (SDLK_RIGHT,) + game_settings.KEY_RIGHT:
+                turn(1)
+            elif e.key in (SDLK_SPACE, SDLK_RETURN):
+                if page == len(PAGES) - 1:
+                    game_framework.pop_mode()                 # 마지막 쪽에서 스페이스·엔터: 닫기
+                    return
+                turn(1)
+        elif e.type == SDL_MOUSEBUTTONDOWN:
+            mx, my = e.x, H - 1 - e.y
+            if abs(my - ARROW_Y) < 30 and abs(mx - (W / 2 - ARROW_X)) < 40:
+                turn(-1)
+            elif abs(my - ARROW_Y) < 30 and abs(mx - (W / 2 + ARROW_X)) < 40:
+                turn(1)
 
 
 def update():
@@ -63,33 +107,77 @@ def update():
     clock += game_framework.frame_time
 
 
+def draw_arrow(x, y, d, on):
+    """도트 화살표 (d = -1 왼쪽, 1 오른쪽). on 이 아니면 (더 못 넘기면) 흐리게"""
+    a = 1.0 if on else 0.2
+    for i in range(7):                                        # 끝으로 갈수록 짧아지는 세로 막대 7개
+        hx = x + d * (i * 3 - 9)
+        hh = (7 - i) * 3
+        box('px_gold', hx - 1.5, y - hh, hx + 1.5, y + hh, a)
+
+
+def draw_tabs():
+    """맨 위: 제목 + 쪽 이름 줄 (지금 쪽은 금색 + 밑줄)"""
+    say('게임 방법', W / 2, H - 50, 32, 'l', 'center', 'pixel')
+    gap = 150
+    x0 = W / 2 - gap * (len(PAGES) - 1) / 2
+    for i, name in enumerate(PAGES):
+        x = x0 + i * gap
+        say(name, x, H - 104, 18, 'y' if i == page else 'g', 'center', 'pixel')
+        if i == page:
+            box('px_gold', x - 36, H - 124, x + 36, H - 122)
+    box('px_lav', OX + 80, H - 140, W - OX - 80, H - 139, 0.3)          # 구분선
+
+
+def draw_floors():
+    for i, (name, col, lines) in enumerate(FLOORS):          # 이름 칸 + 설명
+        y = 432 - i * 70
+        box('px_gold', OX + 178, y - 18, OX + 282, y + 18, 0.6)
+        box('panel', OX + 180, y - 16, OX + 280, y + 16)
+        say(name, OX + 230, y, 20, col, 'center', 'pixel')
+        top = y + (len(lines) - 1) * 12
+        for j, line in enumerate(lines):
+            say(line, OX + 310, top - j * 24, 17, 'p', 'left', 'pixel')
+    for j, note in enumerate(FLOOR_NOTE):
+        say('·  ' + note, OX + 180, 140 - j * 30, 16, 'w', 'left', 'pixel')
+
+
+def draw_keys():
+    for i, (key, desc) in enumerate(KEYS):                    # 키 모양 칸 + 설명
+        y = 430 - i * 60
+        box('px_gold', OX + 248, y - 20, OX + 372, y + 20, 0.6)
+        box('panel', OX + 250, y - 18, OX + 370, y + 18)
+        say(key, OX + 310, y, 18, 'y', 'center', 'pixel')
+        say(desc, OX + 396, y, 18, 'w', 'left', 'pixel')
+
+
+def draw_foes():
+    for i, (row, hp, lines) in enumerate(FOES):               # 적 그림 + 체력 칸(벨 수 있는 횟수) + 특징
+        yc = 432 - i * 84                                     # 줄 가운데: 그림과 글 묶음을 둘 다 이 높이에 맞춤
+        dh = enemy.ENEMY_PX[row] * 2                          # 적마다 다른 그림 키
+        if img:
+            img.draw(int(clock * 6) % 4, row, OX + 330 - (16 if row == 3 else 0), yc - dh / 2, dh)   # 큰 그림자는 몸이 넓어서 왼쪽으로
+        top = yc + (20 + len(lines) * 24) / 2                 # 체력 칸 + 설명 줄 묶음의 위쪽
+        for k in range(hp):
+            box('panel', OX + 400 + k * 14, top - 8, OX + 412 + k * 14, top)
+            box('px_gold', OX + 401 + k * 14, top - 7, OX + 411 + k * 14, top - 1)
+        for j, line in enumerate(lines):
+            say(line, OX + 400, top - 28 - j * 24, 17, 'p', 'left', 'pixel')
+
+
+def draw_tips():
+    for j, tip in enumerate(TIPS):
+        say('·  ' + tip, OX + 130, 420 - j * 56, 18, 'p', 'left', 'pixel')
+
+
 def draw():
     """게임 방법 화면 (원래 960 너비에 맞춘 배치를 가운데로: 넓은 화면이면 OX 만큼 오른쪽으로)"""
     clear_canvas()
     box('dark', 0, 0, W, H)
-    say('게임 방법', W / 2, H - 56, 32, 'l', 'center', 'pixel')
-    say('키', OX + 90, 520, 20, 'y', 'left', 'pixel')
-    for i, (key, desc) in enumerate(KEYS):                    # 키 모양 칸 + 설명
-        y = 470 - i * 44
-        box('px_gold', OX + 88, y - 16, OX + 192, y + 16, 0.6)
-        box('panel', OX + 90, y - 14, OX + 190, y + 14)
-        say(key, OX + 140, y, 16, 'y', 'center', 'pixel')
-        say(desc, OX + 208, y, 16, 'w', 'left', 'pixel')
-    say('적', OX + 520, 520, 20, 'y', 'left', 'pixel')
-    for i, (row, hp, lines) in enumerate(FOES):               # 적 그림 + 체력 칸(벨 수 있는 횟수) + 특징
-        yc = 468 - i * 74                                     # 줄 가운데: 그림과 글 묶음을 둘 다 이 높이에 맞춤
-        dh = enemy.ENEMY_PX[row] * 2                          # 적마다 다른 그림 키
-        if img:
-            img.draw(int(clock * 6) % 4, row, OX + 556 - (16 if row == 3 else 0), yc - dh / 2, dh)   # 큰 그림자는 몸이 넓어서 왼쪽으로
-        top = yc + (20 + len(lines) * 22) / 2                 # 체력 칸 + 설명 줄 묶음의 위쪽
-        for k in range(hp):
-            box('panel', OX + 620 + k * 14, top - 8, OX + 632 + k * 14, top)
-            box('px_gold', OX + 621 + k * 14, top - 7, OX + 631 + k * 14, top - 1)
-        for j, line in enumerate(lines):
-            say(line, OX + 620, top - 26 - j * 22, 15, 'p', 'left', 'pixel')
-    box('px_lav', OX + 80, 182, W - OX - 80, 183, 0.3)                  # 구분선
-    say('팁', OX + 90, 158, 20, 'y', 'left', 'pixel')
-    for j, tip in enumerate(TIPS):
-        say('·  ' + tip, OX + 90, 124 - j * 30, 16, 'p', 'left', 'pixel')
-    say('ESC 닫기', W / 2, 30, 16, 'g', 'center', 'pixel')
+    draw_tabs()
+    (draw_floors, draw_keys, draw_foes, draw_tips)[page]()
+    draw_arrow(W / 2 - ARROW_X, ARROW_Y, -1, page > 0)
+    draw_arrow(W / 2 + ARROW_X, ARROW_Y, 1, page < len(PAGES) - 1)
+    say('%d / %d' % (page + 1, len(PAGES)), W / 2, ARROW_Y, 18, 'w', 'center', 'pixel')
+    say('A·D 넘기기   ESC 닫기', W - OX - 30, ARROW_Y, 13, 'g', 'right', 'pixel')
     update_canvas()
