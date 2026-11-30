@@ -12,8 +12,9 @@ import resources
 import sheet
 import draw_util
 
-ART_VER = 7                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
+ART_VER = 8                      # 손질 방식이 바뀌면 숫자를 올려서 다시 만듦
 TILE_PX = 64                     # 줄인 타일 그림 한 칸 크기 (px)
+TILE_INSET = 8                   # 타일 그림을 자를 때 칸 가장자리에서 버릴 두께 (원본 px): 칸 사이 구분선이 바닥·벽에 줄로 남지 않게
 FLOOR_PX = 64                    # 바닥 그림 한 칸 크기 (게임 타일 2 × 2 를 덮음). 작을수록 무늬가 굵고 덜 어지러움
 PROP_PX = 64                     # 소품 그림 높이 (px)
 PARTS = {                        # 이름: (원본 파일, 가로 칸, 세로 칸, 크기, 종류)
@@ -113,6 +114,7 @@ def _make(name, src_file, col, row, size, kind):
         x0, y0, cw, ch = _bbox(w, px, x0, y0, cw, ch)
         ow, oh = max(1, round(size * cw / ch)), size
     else:
+        x0, y0, cw, ch = x0 + TILE_INSET, y0 + TILE_INSET, cw - 2 * TILE_INSET, ch - 2 * TILE_INSET   # 칸 사이 구분선·가장자리 어두운 줄은 빼고
         ow = oh = size
     out = _shrink(w, px, x0, y0, cw, ch, ow, oh, kind != 'tile')
     resources.write_png(dst, ow, oh, lambda x, y: out[(y * ow + x) * 4:(y * ow + x) * 4 + 4])
