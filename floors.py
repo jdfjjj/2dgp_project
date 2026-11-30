@@ -1,9 +1,18 @@
 """층마다 달라지는 값 (PRD 8.3). f = 0부터 시작하는 층 번호 (화면에는 f + 1층)
 적 수, 열쇠 조건, 빛 조각 수, 적 속도·감지 거리, 빛이 줄어드는 속도, 적 증원 주기, 배경 테마"""
+import random
+
 import game_settings
 
 BOSS_EVERY = 5                   # 이 층마다 보스층 (5, 10, 15층 …)
 KIND_NAME = {'hunt': '사냥', 'boss': '보스', 'dark': '정전', 'chase': '추적'}
+
+_kinds = []                      # 이번 판의 층 종류 (0층부터 차례로 뽑아 둠). 새 판마다 비움
+
+
+def new_run():
+    """새 판 시작: 층 종류를 다시 뽑게 비움"""
+    _kinds.clear()
 
 
 def is_boss(f):
@@ -11,14 +20,24 @@ def is_boss(f):
     return (f + 1) % BOSS_EVERY == 0
 
 
-def kind(f):
-    """층 종류: 1~2층 사냥, 5층마다 보스. 3층부터는 (사냥, 사냥, 정전)이 돌아가고 6층부터는 가운데가 추적
-    (3 사냥, 4 정전, 6 추적, 7 정전, 8 사냥, 9 추적, 11 사냥, 12 추적, 13 정전 …)"""
+def _pick(f):
+    """f층 종류 하나 뽑기: 보스층은 보스, 1~3층은 사냥, 나머지는 사냥·추적(6층부터)·정전 중 같은 확률.
+    같은 종류는 두 번 연속까지만 (앞 두 층이 같으면 그 종류는 빼고 뽑음)"""
     if is_boss(f):
         return 'boss'
-    if f < 2:
+    if f < 3:
         return 'hunt'
-    return ('hunt', 'chase' if f >= 5 else 'hunt', 'dark')[(f - 1) % 3]
+    pool = ['hunt', 'dark'] + (['chase'] if f >= 5 else [])
+    if len(_kinds) >= 2 and _kinds[-1] == _kinds[-2] and _kinds[-1] in pool:
+        pool.remove(_kinds[-1])
+    return random.choice(pool)
+
+
+def kind(f):
+    """층 종류 (이번 판에서 처음 물어볼 때 차례로 뽑아 두고, 같은 판 안에서는 그대로)"""
+    while len(_kinds) <= f:
+        _kinds.append(_pick(len(_kinds)))
+    return _kinds[f]
 
 
 def theme(f):

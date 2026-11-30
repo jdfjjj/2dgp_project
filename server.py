@@ -53,6 +53,7 @@ def apply_upgrades():
 def new_run():
     """새 판 시작: 시작 층(START_FLOOR, 보통 1층)부터, 강화 없음, 플레이 시간 0, 빛은 처음 빛으로"""
     global floor, play_time, light_t
+    floors.new_run()
     floor, play_time = game_settings.START_FLOOR, 0.0
     up.clear()
     apply_upgrades()
