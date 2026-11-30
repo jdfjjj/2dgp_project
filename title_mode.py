@@ -16,6 +16,8 @@ import help_mode
 import sounds
 import screen
 
+FADE_IN = 0.6                                # 게임을 처음 켤 때 타이틀이 검은 화면에서 밝아지는 시간 (초)
+
 MENU = ['게임 시작', '게임 방법', '게임 종료']
 BTN_W, BTN_H, BTN_Y, BTN_GAP = 280, 44, 330, 62
 
@@ -35,12 +37,16 @@ sel = 0
 hero = None
 foes = None
 icons = None
+fade = 0.0                                   # 남은 페이드 인 시간 (처음 켤 때만)
+first = True                                 # 게임을 켜고 처음 들어온 타이틀인지
 
 
 def init():
-    global clock, sel, hero, foes, icons
+    global clock, sel, hero, foes, icons, fade, first
     clock = 0.0
     sel = 0
+    fade = FADE_IN if first else 0.0             # 처음 켤 때만 (게임하다 돌아올 때는 바로 보임)
+    first = False
     sounds.music('title')
     hero = sheet.load('player.png', 4, 8, pixel=58, groups=((0, 1, 2, 3), (4, 5), (6, 7)))
     foes = sheet.load('enemies_front.png', 4, 5, per_row=True, pixel=52,
@@ -100,8 +106,9 @@ def handle_events():
 
 
 def update():
-    global clock
+    global clock, fade
     clock += game_framework.frame_time
+    fade = max(0.0, fade - game_framework.frame_time)
 
 
 def draw_button(label, x, y, selected):
