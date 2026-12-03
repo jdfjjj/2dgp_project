@@ -117,6 +117,7 @@ def update():
     game_world.update()
     server.separate_enemies()                  # 적끼리 겹치지 않게
     server.update_light(dt)
+    server.update_blackout(dt)
     server.update_dark(dt)
     server.update_summons(dt)                  # 보스가 불러낸 그림자가 소리 뒤에 나타남
     server.check_contacts()

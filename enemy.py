@@ -94,6 +94,7 @@ class Enemy:
         self.z = 0.0                             # 바닥에서 떠 있는 높이 (px)
         self.boss = d.get('boss', False)         # 보스: 내려찍기가 넓고, 그림자를 불러내고, 다 베이면 큰 그림자로
         self.keyed = False                       # 추적층: 열쇠를 가진 큰 그림자 (머리 위에 열쇠, 쓰러뜨리면 열쇠가 나옴)
+        self.scared = False                      # 열쇠를 가진 큰 그림자가 주인공 공격에 한 번 맞았는지 (맞은 뒤부터 달아남)
         self.boss_line = self.boss               # 보스에서 이어진 적인지 (보스 → 큰 그림자 → 그림자, 마지막을 처치하면 열쇠)
         self.summon_t = game_settings.BOSS_SUMMON_CD * 0.5   # 다음 그림자 불러내기까지 남은 시간
         self.dark_cd = game_settings.BOSS_DARK_CD * 0.6   # 보스: 다음 어둠 공격까지 남은 시간
@@ -176,6 +177,8 @@ class Enemy:
         """어슬렁거리던 중이면 주인공을 쫓기 시작"""
         if self.state == 'wander':
             p = server.player
+            if self.keyed and not self.scared:           # 열쇠를 가진 큰 그림자: 공격에 맞기 전엔 달아나지 않음
+                return
             self.state = 'flee' if self.keyed else 'chase'   # 열쇠를 가진 큰 그림자는 맞으면 달아남
             self.last_seen, self.lost_t = (p.x, p.y), 0.0
             self.show_mark('!')
@@ -455,8 +458,8 @@ class Enemy:
         self.footstep(dt)
         if self.state == 'wander':
             self.wander(dt)
-            if self.sees(p):
-                self.state = 'flee' if self.keyed else 'chase'   # 열쇠를 가진 큰 그림자는 나를 보면 달아남
+            if self.sees(p) and (self.scared or not self.keyed):   # 열쇠를 가진 큰 그림자는 공격에 맞은 뒤부터 나를 보면 달아남
+                self.state = 'flee' if self.keyed else 'chase'
                 self.last_seen, self.lost_t = (p.x, p.y), 0.0
                 self.show_mark('!')
         elif self.state == 'flee':

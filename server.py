@@ -29,6 +29,8 @@ cleared = False                            # 열쇠를 들고 출구에 들어�
 locked_t = 0.0                             # '잠김' 표시를 다시 띄우기까지 남은 시간
 ascend_t = 0.0                             # 출구 계단을 걸어 올라가는 중 남은 시간 (0이면 아님)
 dark_t = 0.0                               # 보스 어둠: 시야가 줄어든 남은 시간
+out_t = 0.0                                # 정전층: 불이 꺼져 있는 남은 시간
+out_cd = 0.0                               # 정전층: 다음에 불이 꺼질 때까지 남은 시간
 shots = []                                 # 보스가 쏜 어둠 탄
 summons = []                               # 보스가 불러내는 중인 그림자: [나타나기까지 남은 시간, x, y, 적 클래스]
 spawn_t = 0.0                              # 다음 적 증원까지 남은 시간
@@ -68,10 +70,43 @@ def light_radius():
     r = game_settings.LIGHT_BASE + (ST['sight'] - game_settings.LIGHT_BASE) * k
     if floors.kind(floor) == 'dark':                 # 정전층: 시야가 조금 더 좁음
         r *= game_settings.DARK_SIGHT
+        r += (min(r, game_settings.BLACKOUT_SIGHT) - r) * blackout_k()   # 불이 꺼지면 시야가 거의 없어짐
     if dark_t > 0:
         f = max(0.0, min(1.0, (game_settings.BOSS_DARK_TIME - dark_t) / 0.3, dark_t / 0.3))
         r += (min(r, game_settings.BOSS_DARK_SIGHT) - r) * f
     return r
+
+
+def update_blackout(dt):
+    """정전층: 가끔 불이 잠깐 꺼짐 (꺼져 있는 동안은 빛이 줄지 않음)"""
+    global out_t, out_cd
+    if floors.kind(floor) != 'dark' or ascend_t > 0 or cleared or player.hearts <= 0:
+        return
+    if out_t > 0:
+        out_t = max(0.0, out_t - dt)
+        return
+    out_cd -= dt
+    if out_cd <= 0:
+        out_t = game_settings.BLACKOUT_TIME
+        out_cd = random.uniform(*game_settings.BLACKOUT_GAP)
+        sounds.play('steal', 0.7)
+
+
+def reset_blackout():
+    """층을 시작할 때: 불이 켜진 채로, 첫 정전까지 시간을 새로 정함"""
+    global out_t, out_cd
+    out_t = 0.0
+    out_cd = random.uniform(*game_settings.BLACKOUT_GAP)
+
+
+def blackout_k():
+    """불이 꺼진 정도 0~1: 처음 0.4초는 탁탁 깜빡이다 꺼지고, 끝날 때 0.25초 동안 다시 켜짐"""
+    if out_t <= 0:
+        return 0.0
+    e = game_settings.BLACKOUT_TIME - out_t
+    if e < 0.4:
+        return 1.0 if int(e / 0.1) % 2 == 0 else 0.0
+    return min(1.0, out_t / 0.25)
 
 
 def update_dark(dt):
@@ -83,7 +118,8 @@ def update_dark(dt):
 def update_light(dt):
     """시간이 지나면 빛이 조금씩 줄어듦 (층이 올라갈수록 빨리)"""
     global light_t, spare_used
-    light_t = max(0.0, light_t - floors.light_decay(floor) * dt)
+    if out_t <= 0:                                   # 정전층에서 불이 꺼져 있는 동안은 빛이 안 줄어듦
+        light_t = max(0.0, light_t - floors.light_decay(floor) * dt)
     if light_t <= 0 and boss_st('spare') and not spare_used:     # 비상등: 빛이 다 떨어지면 한 번 채워 줌
         spare_used = True
         add_light(game_settings.SPARE_LIGHT)
@@ -115,6 +151,7 @@ def reset_floor():
     has_key, key, cleared, locked_t, ascend_t = False, None, False, 0.0, 0.0
     spawn_t, spawn_cap = floors.spawn_every(floor), 0
     dark_t, shots, summons = 0.0, [], []
+    reset_blackout()
 
 
 def player_attack():
@@ -149,6 +186,11 @@ def player_attack():
 
 def hit_enemy(e, dmg, nx, ny):
     """적에게 피해. 큰 그림자는 빛을 맞아 금빛일 때만 베이고, 다 베이면 기본 그림자로 변함"""
+    if e.keyed and not e.scared:                     # 열쇠를 가진 큰 그림자: 한 번 맞으면 그때부터 달아남
+        e.scared = True
+        e.state = 'flee'
+        e.last_seen, e.lost_t = (player.x, player.y), 0.0
+        e.show_mark('!')
     if e.armor and e.expose_t <= 0:
         effects.burst(e.x, e.y + 16, 'px_white', 6, 80)     # 튕겨 냄
         sounds.play('block')
