@@ -160,7 +160,7 @@ def draw_card(c, i, selected):
     if c['max'] > 1:
         draw_level(c, cx, y1 + 58)
         lv = server.up.get(c['id'], 0)
-        say('Lv.%d' % (lv + 1), cx, y1 + 42, 12, 'y' if selected else 'g', 'center', 'pixel')   # 고르면 오를 단계
+        say('Lv.%d' % (lv + 1), cx, y1 + 38, 12, 'y' if selected else 'g', 'center', 'pixel')   # 고르면 오를 단계
     say('[%d]' % (i + 1), cx, y1 - 18, 16, 'y' if selected else 'g', 'center', 'pixel')
 
 
