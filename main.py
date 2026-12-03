@@ -19,5 +19,6 @@ except Exception:
 resources.load()
 art.load()
 sounds.load()
+screen.show()      # 다 불러온 뒤에 창을 보여 줌 (불러오는 동안 까만 창이 안 뜸)
 game_framework.run(title_mode)
 close_canvas()

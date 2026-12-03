@@ -20,17 +20,25 @@ def _clear_black():
 
 
 def prepare():
-    """캔버스를 열기 전에 한 번: 창을 처음부터 풀스크린으로 만들게 함 (작은 창이 잠깐 떴다가 커지지 않게).
-    pico2d.open_canvas 가 쓰는 SDL_CreateWindow 를 잠깐 감싸서 풀스크린 옵션을 붙임"""
+    """캔버스를 열기 전에 한 번: 창을 숨긴 채로 만들게 함 (그림을 다 불러온 뒤 show 에서 보여 줌, 그동안 까만 창이 안 뜸).
+    설정이 켜져 있으면 처음부터 풀스크린 (작은 창이 잠깐 떴다가 커지지 않게).
+    pico2d.open_canvas 가 쓰는 SDL_CreateWindow 를 잠깐 감싸서 옵션을 붙임"""
     global full
-    if not game_settings.FULLSCREEN:
-        return
     create = _pc.SDL_CreateWindow
 
-    def create_full(title, x, y, w, h, flags):
-        return create(title, x, y, w, h, flags | sdl2.SDL_WINDOW_FULLSCREEN_DESKTOP)
-    _pc.SDL_CreateWindow = create_full
-    full = True
+    def create_hidden(title, x, y, w, h, flags):
+        flags = (flags & ~sdl2.SDL_WINDOW_SHOWN) | sdl2.SDL_WINDOW_HIDDEN
+        if game_settings.FULLSCREEN:
+            flags |= sdl2.SDL_WINDOW_FULLSCREEN_DESKTOP
+        return create(title, x, y, w, h, flags)
+    _pc.SDL_CreateWindow = create_hidden
+    full = game_settings.FULLSCREEN
+
+
+def show():
+    """그림과 소리를 다 불러온 뒤 한 번: 숨겨 둔 창을 보여 줌"""
+    sdl2.SDL_ShowWindow(_pc.window)
+    sdl2.SDL_RaiseWindow(_pc.window)
 
 
 def setup():
