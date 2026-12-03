@@ -63,6 +63,10 @@ def gen_map(floor):
     random.shuffle(plan)
     for ch in plan:
         place(g, ch, reserved, sx, sy)
+    for y in range(1, IH):                                   # 벽·구덩이 바로 앞(아래) 칸의 바닥 가시는 지움 (가시판이 그쪽으로 겹쳐 보이지 않게)
+        for x in range(IW):
+            if g[y][x] == '^' and g[y - 1][x] in '#OS':
+                g[y][x] = '.'
     length = min(4 + 2 * floor, IH)                          # 양옆 가시벽 구간: 층마다 2줄씩 길어짐
     first = random.randint(0, IH - length)
     rows = ['#' * COLS]
