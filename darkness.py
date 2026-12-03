@@ -121,10 +121,8 @@ class Darkness:
             hx, hy = p.hand()
             img_draw('glow_y', hx, hy, 40, 40, 0.7 + 0.2 * f)  # 손의 빛 (불빛 따라 일렁임)
             img_draw('glow_w', hx, hy, 8, 8, 0.9)
-        if server.has_key and server.ascend_t <= 0 and not server.cleared:   # 열쇠를 들면: 머리 위 열쇠, 출구가 은은히 빛남
+        if server.has_key and server.ascend_t <= 0 and not server.cleared:   # 열쇠를 들면: 머리 위 열쇠
             img_draw('i_key', p.x, p.feet() + 82 + math.sin(t * 4) * 3, 22, 10)
-            ex, ey = level.exit_pos
-            img_draw('glow_y', ex, ey + 8, 90, 90, 0.2 + 0.15 * math.sin(t * 3))
         if server.key:                                                    # 떨어진 열쇠: 어둠 속·벽 뒤에서도 보이게 (아이템 그림과 같은 자리에 겹쳐 그림)
             k = server.key
             bob = math.sin(k.clock * 3) * 2                               # items.Key.draw 와 같은 흔들림 (두 개로 보이지 않게)
