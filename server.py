@@ -66,6 +66,8 @@ def light_radius():
     보스 어둠(dark_t) 동안은 BOSS_DARK_SIGHT 로 줄어듦 (처음과 끝 0.3초는 부드럽게)"""
     k = min(1.0, light_t / 4.0)
     r = game_settings.LIGHT_BASE + (ST['sight'] - game_settings.LIGHT_BASE) * k
+    if floors.kind(floor) == 'dark':                 # 정전층: 시야가 조금 더 좁음
+        r *= game_settings.DARK_SIGHT
     if dark_t > 0:
         f = max(0.0, min(1.0, (game_settings.BOSS_DARK_TIME - dark_t) / 0.3, dark_t / 0.3))
         r += (min(r, game_settings.BOSS_DARK_SIGHT) - r) * f

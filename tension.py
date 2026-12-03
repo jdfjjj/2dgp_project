@@ -19,6 +19,7 @@ VTX = struct.Struct('<ffBBBBff')                   # SDL_Vertex 하나 (위치 x
 RED = (230, 25, 35)                                # 테두리 색 (선명한 빨강)
 GRID_X, GRID_Y = 24, 14                            # 붉은 테두리를 그리는 격자 칸 수 (가로, 세로)
 _idx = None                                        # 격자 삼각형 번호 (한 번만 만듦)
+clock = 0.0                                        # 깜빡임 시계
 level = 0.0                                        # 지금 긴장도 0~1 (쫓아오는 적이 가까이 있으면 1 쪽으로 부드럽게)
 
 
@@ -35,15 +36,17 @@ def danger():
 
 def update(dt):
     """긴장도를 부드럽게 따라감 (0.25초쯤에 걸쳐 붉어지고 빠짐)"""
-    global level
+    global level, clock
     level += (danger() - level) * min(1.0, dt * 4)
+    clock += dt
 
 
 def draw():
     """게임 화면(정보창 아래)을 둥글게 붉힘: 주인공이 보이는 자리(화면 가운데 아래쪽)에서 멀수록 붉고, 가운데는 투명.
     작은 격자의 꼭짓점마다 투명도를 정해서 SDL_RenderGeometry 한 번으로 그림 (부드럽게 이어짐)"""
     global _idx
-    a = 255 * game_settings.TENSE_ALPHA * level
+    blink = 0.5 + 0.5 * math.sin(clock * math.tau * game_settings.TENSE_BLINK)   # 0~1 로 깜빡임
+    a = 255 * game_settings.TENSE_ALPHA * level * (game_settings.TENSE_LOW + (1 - game_settings.TENSE_LOW) * blink)
     if a <= 2:
         return
     nx, ny = GRID_X + 1, GRID_Y + 1
