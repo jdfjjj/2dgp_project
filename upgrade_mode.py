@@ -22,17 +22,25 @@ picks = []                                    # 이번에 보여 주는 카드
 sel = 0                                       # 고르고 있는 카드
 clock = 0.0
 special = False                               # 보스층 직전의 특별 카드인지
+left = 1                                      # 이번에 고를 수 있는 남은 횟수 (보스층 직전엔 일반 1장 + 특별 1장)
 
 
 def init():
-    global picks, sel, clock, special
-    special = floors.is_boss(server.floor + 1)      # 다음 층이 보스층(5, 10, 15층)이면 특별 카드
-    picks = cards.pick(server.up, special)
-    sel = min(1, len(picks) - 1)
-    clock = 0.0
+    global special, left
+    special = False
+    left = 2 if floors.is_boss(server.floor + 1) else 1   # 다음 층이 보스층(5, 10, 15층)이면 일반 카드 다음에 특별 카드도 고름
+    deal()
     sounds.play('card')                             # 카드가 펼쳐짐: 쓰윽
     if not picks:                                   # 고를 카드가 없으면 바로 다음 층
         game_framework.pop_mode()
+
+
+def deal():
+    """카드 3장을 새로 펼침"""
+    global picks, sel, clock
+    picks = cards.pick(server.up, special)
+    sel = min(1, len(picks) - 1)
+    clock = 0.0
 
 
 def finish():
@@ -53,12 +61,20 @@ def card_pos(i):
 
 def choose(i):
     """i번째 카드를 고름: 단계를 올리고 능력치를 다시 계산하고 다음 층으로. 골랐으면 True"""
+    global left, special
     if clock < 0.4 or not (0 <= i < len(picks)):      # 출구에 닿을 때 누르던 키로 바로 고르지 않게
         return False
     sounds.play('ok')
     c = picks[i]
     server.up[c['id']] = server.up.get(c['id'], 0) + 1
     server.apply_upgrades()
+    left -= 1
+    if left > 0:                                      # 보스층 직전: 이어서 특별 카드
+        special = True
+        deal()
+        sounds.play('card')
+        if picks:
+            return True
     game_framework.pop_mode()
     return True
 
@@ -103,7 +119,10 @@ def draw():
     play_mode.draw_world()
     box('shade', 0, 0, W, H, 0.7)
     say('%d층 클리어' % (server.floor + 1), W / 2, HUD_Y - 58, 28, 'l', 'center', 'pixel')
-    say('특별 강화 선택' if special else '강화 선택', W / 2, HUD_Y - 96, 20,
+    title = '특별 강화 선택' if special else '강화 선택'
+    if floors.is_boss(server.floor + 1):                       # 보스층 직전: 일반 1장 + 특별 1장
+        title += ' (%d/2)' % (2 if special else 1)
+    say(title, W / 2, HUD_Y - 96, 20,
         'y' if special else 'p', 'center', 'pixel')
     for i, c in enumerate(picks):
         if i != sel:
@@ -133,6 +152,8 @@ def draw_card(c, i, selected):
         say(c['name'], cx, cy - 4, 24, 'y' if selected else 'w', 'center', 'pixel')
         for j, line in enumerate(c['desc']):
             say(line, cx, cy - 40 - j * 22, 16, 'w' if selected else 'g', 'center', 'pixel')
+        if c in cards.SPECIAL:                                   # 특별 카드: 보스층에서만 효과
+            say('보스층 전용', cx, cy - 40 - len(c['desc']) * 22 - 6, 14, 'l', 'center', 'pixel')
     else:                                                        # 이름 없는 카드(특별 카드): 효과를 이름 자리에 크게
         for j, line in enumerate(c['desc']):
             say(line, cx, cy - 4 - j * 30, 20, 'y' if selected else 'w', 'center', 'pixel')
@@ -169,13 +190,16 @@ def draw_icon(c, x, y):
             img_draw('fan110', x - 20, y, 48, 48, 0.5)
         elif cid == 'arc':                                       # 공격 범위: 넓게 펼친 부채꼴
             img_draw('fan230', x - 8, y, 66, 66)
-        elif cid in ('quick', 'swift'):                          # 공격 속도: 잔상이 겹친 부채꼴
+        elif cid == 'quick':                                     # 공격 속도: 잔상이 겹친 부채꼴
             for rad, a in ((0.6, 0.25), (0.3, 0.5), (0.0, 1.0)):
                 img_draw('fan110', x - 16, y - 4, 64, 64, a, rad)
-        elif cid in ('power', 'blade'):                          # 공격력: 하얗게 빛나는 진한 부채꼴
+        elif cid == 'power':                                     # 공격력: 하얗게 빛나는 진한 부채꼴
             img_draw('glow_w', x, y, 48, 48, 0.4)
             img_draw('fan110', x - 16, y, 64, 64)
             img_draw('fan110', x - 16, y, 64, 64)
+        elif cid == 'combo':                                     # 연속 공격: 겹친 부채꼴 두 개
+            img_draw('fan110', x - 28, y, 64, 64, 0.5)
+            img_draw('fan110', x - 10, y, 64, 64)
         else:
             img_draw('fan110', x - 16, y, 64, 64)
     elif c['icon'] == 'hero':
@@ -188,6 +212,17 @@ def draw_icon(c, x, y):
     elif c['icon'] == 'shield':                                  # 방어막: 보랏빛 방패 (도트 5배)
         img_draw('glow_l', x, y, 76, 76, 0.4)
         img_draw('i_shield', x, y, 45, 45)
+    elif c['id'] == 'burst':                                     # 빛 폭발: 크게 터지는 빛
+        img_draw('glow_y', x, y, 96, 96, 0.7)
+        img_draw('glow_w', x, y, 56, 56, 0.5)
+        img_draw('i_light', x, y, 40, 40)
+    elif c['id'] == 'spare':                                     # 비상등: 빨갛게 깜빡이는 빛
+        img_draw('glow_r', x, y, 80, 80, 0.4 + 0.2 * math.sin(clock * 6))
+        img_draw('i_light', x, y, 34, 34)
+    elif c['id'] == 'nodark':                                    # 어둠 막기: 방패 앞의 빛
+        img_draw('glow_l', x, y, 80, 80, 0.4)
+        img_draw('i_shield', x, y, 50, 50, 0.6)
+        img_draw('i_light', x, y, 26, 26)
     else:
         img_draw('glow_y', x, y, 64, 64, 0.4)
         img_draw('i_light', x, y, 34, 34)

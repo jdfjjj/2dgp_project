@@ -34,6 +34,7 @@ summons = []                               # 보스가 불러내는 중인 그�
 spawn_t = 0.0                              # 다음 적 증원까지 남은 시간
 spawn_cap = 0                              # 살아 있는 적이 이 수보다 적을 때만 증원 (층 시작 때 적 수)
 up = {}                                    # 강화 카드 단계 {카드 id: 단계}
+spare_used = False                         # 비상등을 이번 층에 썼는지
 light_t = game_settings.START_LIGHT        # 지금 빛의 양 (2주차부터 시간이 지나면 줄어듦)
 ST = dict(game_settings.BASE_STATS)        # 주인공 능력치 (3주차에 강화 카드로 오름)
 
@@ -79,8 +80,19 @@ def update_dark(dt):
 
 def update_light(dt):
     """시간이 지나면 빛이 조금씩 줄어듦 (층이 올라갈수록 빨리)"""
-    global light_t
+    global light_t, spare_used
     light_t = max(0.0, light_t - floors.light_decay(floor) * dt)
+    if light_t <= 0 and boss_st('spare') and not spare_used:     # 비상등: 빛이 다 떨어지면 한 번 채워 줌
+        spare_used = True
+        add_light(game_settings.SPARE_LIGHT)
+        effects.flash2(player.x, player.y + 30, 3, 130)
+        sounds.play('gold')
+        effects.text(player.x, player.y + 70, '+%d' % game_settings.SPARE_LIGHT, 'y', icon='i_light')
+
+
+def boss_st(key):
+    """특별 강화 능력치: 보스층에서만 켜짐"""
+    return ST[key] if floors.is_boss(floor) else 0
 
 
 def add_light(v):
@@ -92,7 +104,8 @@ def add_light(v):
 def reset_floor():
     """층을 새로 시작할 때: 빛을 채우고, 목록과 처치 수, 열쇠, 증원 시간을 비움"""
     global light_t, dead_t, enemies, orbs, pickups, kills, need, has_key, key, cleared, locked_t, ascend_t
-    global spawn_t, spawn_cap, dark_t, shots, summons
+    global spawn_t, spawn_cap, dark_t, shots, summons, spare_used
+    spare_used = False
     light_t = min(ST['light_cap'], light_t + ST['start_light'] - game_settings.START_LIGHT)   # 빛은 층을 넘어가도 이어짐 (층마다 빛 카드만큼 더)
     dead_t = 0.0
     enemies, orbs, pickups = [], [], []
@@ -237,6 +250,10 @@ def update_summons(dt):
 def boss_dark(e):
     """보스 어둠: 시야가 BOSS_DARK_TIME 동안 BOSS_DARK_SIGHT 로 줄어듦 (빛 뺏김 소리, 보스 둘레로 보랏빛이 터짐)"""
     global dark_t
+    if boss_st('nodark'):                          # 어둠 막기 (특별 강화): 시야는 그대로
+        sounds.play('block')
+        effects.burst(e.x, e.y + 30, 'px_lav', 24, 220)
+        return
     dark_t = game_settings.BOSS_DARK_TIME
     sounds.play('steal')
     juice.shake(game_settings.SHAKE_BIG, 0.4)      # 보스 어둠이 터지면 크게 흔들림
@@ -286,6 +303,17 @@ def orb_hit(e):
     else:
         effects.burst(e.x, e.y + 8, 'px_gold', 8)
     sounds.play('gold' if e.armor else 'hit', 1.0 if e.armor else 0.6)
+
+
+def orb_burst(x, y):
+    """빛 폭발: 떨어진 빛 구슬이 터지며 주변 적을 모두 기절시킴"""
+    effects.flash2(x, y, 3, game_settings.BURST_R)
+    effects.burst(x, y, 'px_gold', 24, 200)
+    juice.shake(4, 0.15)
+    for e in enemies[:]:
+        bx, by, br = e.body()
+        if math.hypot(bx - x, by - y) < game_settings.BURST_R + br:
+            orb_hit(e)
 
 
 def drop_light(x, y, value):

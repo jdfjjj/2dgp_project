@@ -76,6 +76,8 @@ class Attack:
         p.pose_t = game_settings.ATTACK_TIME
         p.atk_cd = server.ST['slash_cd']
         server.player_attack()
+        if server.boss_st('combo'):                      # 연속 공격: 조금 뒤 한 번 더 공격
+            p.combo_t = game_settings.COMBO_DELAY
 
     def exit(self, p):
         pass
@@ -128,6 +130,7 @@ class Player:
         self.frame = 0.0
         self.clock = 0.0
         self.atk_cd = 0.0        # 다음 공격까지 남은 시간
+        self.combo_t = 0.0       # 연속 공격: 두 번째 공격까지 남은 시간
         self.throw_cd = 0.0  # 다음 던지기까지 남은 시간
         self.pose_t = 0.0        # 공격 자세 남은 시간
         boss = floors.is_boss(server.floor)        # 특별 강화(하트, 방어막)는 보스층에서만 더해짐
@@ -236,6 +239,10 @@ class Player:
         if server.ascend_t > 0:                    # 계단을 올라가는 중엔 움직이지 않음 (server.check_exit 가 옮김)
             return
         self.update_aim()
+        if self.combo_t > 0:
+            self.combo_t -= dt
+            if self.combo_t <= 0:
+                server.player_attack()
         self.states[self.state].do(self)
 
     def draw(self):

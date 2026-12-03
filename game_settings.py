@@ -88,7 +88,13 @@ ABYSS_TOP_FLOOR = 15             # 이 층에서 심연이 가장 밝아짐
 BASE_STATS = dict(speed=kmph_to_pps(PLAYER_SPEED_KMPH), light_cap=20.0, sight=150.0,
                   reach=72.0, arc=110.0, slash_cd=0.42, dmg=1,       # 공격 사거리, 각도, 대기시간, 피해
                   throw_cost=1.5, throw_cd=0.35, orb_life=5.0,     # 던지기 비용, 대기시간, 빛 구슬 지속시간
-                  max_hearts=MAX_HEARTS, shield=0)                 # 보스층 최대 하트, 보스층에서 공격을 막는 방어막 수 (특별 강화)
+                  max_hearts=MAX_HEARTS, shield=0,                 # 최대 하트, 방어막 수 (특별 강화)
+                  combo=0, burst=0, spare=0, nodark=0)             # 연속 공격, 빛 폭발, 비상등, 어둠 막기 (특별 강화)
+
+# ─────────── 특별 강화 (보스층에서만) ───────────
+COMBO_DELAY = 0.15               # 연속 공격: 두 번째 공격까지 시간 (초)
+BURST_R = 120                    # 빛 폭발: 떨어진 빛 구슬 주변 기절 반경 (px)
+SPARE_LIGHT = 20                 # 비상등: 빛이 다 떨어지면 채워 주는 빛
 
 # ─────────── 층 배경 테마 ───────────
 THEMES = [
